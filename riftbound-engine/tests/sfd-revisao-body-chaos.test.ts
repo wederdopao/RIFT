@@ -37,9 +37,11 @@ test('Mystic Reversal: refaz as escolhas de TODAS as execuções de um spell com
   assert.equal(item.moreRepeats?.length, 1, 'duas instâncias de Repeat pagas');
   s.pick('Jogar Mystic Reversal', 1);
   s.passAll(2);
+  // rulings 12/2026 (patch notes do Radiance): uma pergunta só; depois TODAS as escolhas de todas as execuções são refeitas
+  assert.match(s.d.prompt, /novas escolhas/, s.d.prompt);
+  s.pick('Sim');
   for (let r = 0; r < 3; r++) {
-    assert.match(s.d.prompt, new RegExp(`novo\\(s\\) alvo.*\\(${r + 1}ª execução\\)`), s.d.prompt);
-    s.pick('Sim');
+    assert.match(s.d.prompt, new RegExp(`\\(${r + 1}ª execução\\)`), s.d.prompt);
     s.pickObj(b[r]);
   }
   for (let i = 0; i < 3; i++) if (/para onde/.test(s.d.prompt)) s.pick('Campo Vazio A');
