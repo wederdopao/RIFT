@@ -121,6 +121,14 @@ class Sim {
   }
   answer(a: Answer): boolean {
     if (this.dead || !this.cur) return false;
+    // resposta fora das opções da pergunta (política simulada que errou o tipo de pergunta): a linha morre aqui, em vez
+    // de o motor receber um id que não existe
+    const d = this.cur;
+    if (a.length < d.min || a.length > d.max || a.some((id) => !d.options.some((o) => o.id === id))) {
+      this.dead = true;
+      this.cur = null;
+      return false;
+    }
     try {
       const r = this.gen.next(a);
       this.cur = r.done ? null : r.value;
@@ -914,18 +922,16 @@ function oppTurnValue(start: (path: Step[]) => Stepper | null, path: Step[], me:
           moving = 1;
           a = ['move'];
         } else a = ['end'];
-      } else if (moving === 1 && d.player === o && d.kind === 'choose') {
+      } else if (moving && d.player === o && d.kind === 'choose' && d.options.some((x) => x.obj === bfIds[line.to!])) {
+        // para onde: o campo da linha
+        moving = 0;
+        a = [d.options.find((x) => x.obj === bfIds[line.to!])!.id];
+      } else if (moving === 1 && d.player === o && d.kind === 'choose' && d.options.every((x) => x.obj && sim!.e.objs[x.obj] && sim!.e.isUnit(sim!.e.objs[x.obj]))) {
+        // quem move: as unidades da base
         moving = 2;
-        const base = d.options.filter((x) => {
-          const u = x.obj ? sim!.e.objs[x.obj] : undefined;
-          return u && u.loc?.t === 'base';
-        });
+        const base = d.options.filter((x) => sim!.e.objs[x.obj!].loc?.t === 'base');
         a = base.slice(0, d.max).map((x) => x.id);
         if (a.length < d.min || !a.length) a = quickPick(d, sim.e);
-      } else if (moving === 2 && d.player === o && d.kind === 'choose') {
-        moving = 0;
-        const dest = d.options.find((x) => x.obj === bfIds[line.to!]);
-        a = dest ? [dest.id] : quickPick(d, sim.e);
       } else a = quickPick(d, sim.e);
       if (!sim.answer(a)) {
         ok = false;
