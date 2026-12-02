@@ -189,8 +189,42 @@ function guessOppCards(e: Engine, me: P, seed: number) {
     if (!x || x.revealed) continue;
     x.code = draw();
   }
-  for (const b of e.bfs) for (const id of b.facedown) if (e.objs[id]?.controller === o) e.objs[id].hiddenTurn = 1e9;
+  // cartas viradas dele nos campos: uma carta com [Hidden] provável da lenda (sem nenhuma, ela fica sem poder ser jogada)
+  const hidden = prior.filter(([c]) => /\[hidden\]/i.test(cardData(c).text || ''));
+  const htotal = hidden.reduce((t, [, w]) => t + w, 0);
+  for (const b of e.bfs)
+    for (const id of b.facedown) {
+      const x = e.objs[id];
+      if (!x || x.controller !== o || x.revealed) continue;
+      if (!hidden.length) {
+        x.hiddenTurn = 1e9;
+        continue;
+      }
+      let r = chance(seed, k++, 93) * htotal;
+      x.code = hidden[hidden.length - 1][0];
+      for (const [c, w] of hidden)
+        if ((r -= w) <= 0) {
+          x.code = c;
+          break;
+        }
+    }
 }
+/**
+ * Esconde da simulação o que `me` não sabe: a mão, o deck e as cartas viradas do oponente viram a mão provável
+ * (guessOppCards) e a ordem do próprio deck é embaralhada (a IA conhece a lista, não a ordem). Vale em todos os níveis:
+ * a IA nunca decide pelas cartas escondidas de verdade.
+ */
+function hideUnknown(e: Engine, me: P, seed: number) {
+  guessOppCards(e, me, seed);
+  const deck = e.pl[me].mainDeck;
+  if (deck.some((id) => e.objs[id]?.revealed)) return; // carta conhecida no deck (olhada/revelada): a ordem fica
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(chance(seed, i, 97) * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+}
+/** Semente da mão imaginada numa decisão: a mesma em todas as linhas que se comparam. */
+const guessSeed = (e: Engine, salt: number) => (e.cfg.seed ^ Math.imul(e.turn + 1, 0x2545f491) ^ Math.imul(salt + 1, 0x68e31da5)) >>> 0;
 
 // ───────────────────────────── plano de jogo ─────────────────────────────
 /**
@@ -741,8 +775,10 @@ function* planActionIter(e: Engine, me: P, level: AiLevel | Partial<Profile>, ra
   const t0 = now();
   const opts: EvalOpts = { myopic: prof.myopic, arch: prof.myopic ? 'mid' : oppArchetype(e, me) };
   const best: AiPlan = { seq: [['end']], score: -Infinity };
+  const seed0 = guessSeed(e, 0);
   const start = (path: Step[]) => {
     const sim = Sim.fromRoot(e);
+    hideUnknown(sim.e, me, seed0);
     for (const s of path) if (!sim.answer(s.a)) return null;
     return sim;
   };
@@ -795,10 +831,10 @@ function* planActionIter(e: Engine, me: P, level: AiLevel | Partial<Profile>, ra
         let sum = 0;
         let n = 0;
         for (let g = 0; g < prof.guess; g++) {
-          const seed = (e.cfg.seed ^ Math.imul(e.turn + 1, 0x2545f491) ^ Math.imul(g + 1, 0x68e31da5)) >>> 0;
+          const seed = guessSeed(e, g);
           const startG = (path: Step[]) => {
             const sim = Sim.fromRoot(e);
-            guessOppCards(sim.e, me, seed);
+            hideUnknown(sim.e, me, seed);
             for (const s2 of path) if (!sim.answer(s2.a)) return null;
             return sim;
           };
@@ -965,6 +1001,7 @@ function* decideByReplayIter(game: Game, me: P, level: AiLevel | Partial<Profile
   const base = game.serialize();
   const q = quickPick(d, game.engine);
   const ordered = [q, ...first.filter((a) => a.join() !== q.join())];
+  const seed0 = guessSeed(game.engine, game.answers.length);
   const start = (path: Step[]): Stepper | null => {
     let g: Game;
     try {
@@ -972,6 +1009,7 @@ function* decideByReplayIter(game: Game, me: P, level: AiLevel | Partial<Profile
     } catch {
       return null; // a partida não se refaz pelas respostas (cenário montado à mão): fica a política rápida
     }
+    hideUnknown(g.engine, me, seed0);
     for (const s of path) if (!g.answer(s.a)) return null;
     return {
       get cur() {
