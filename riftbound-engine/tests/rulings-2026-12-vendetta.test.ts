@@ -839,7 +839,6 @@ test('C23 Perched Grimwyrm × Rockfall Path conquistado: unidades não podem ser
 
 test(
   'C23 Temporal Breach num Elder Dragon com Dragon Roost: as duas exigências de local se contradizem — o dono escolhe',
-  { todo: 'depende da regra geral A16 (exigências obrigatórias contraditórias), da seção A' },
   () => {
     const s = new Scenario();
     const e = s.e;
