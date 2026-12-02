@@ -174,7 +174,7 @@ function rebuttalMel(pay: boolean) {
     }
     if (d.player === 1 && d.options.some((o) => o.obj === st.id)) return pickObj(d, st);
     if (/Rebuttal: pagar/.test(d.prompt)) return [pay ? 'yes' : 'no'];
-    if (/Rebuttal: refazer|Rebuttal: escolher novo/.test(d.prompt)) return ['no'];
+    if (/Rebuttal: refazer|Rebuttal: escolher novo|Rebuttal: fazer novas escolhas/.test(d.prompt)) return ['no'];
     return undefined;
   });
   return { s, e, st, foe, used };
@@ -644,7 +644,7 @@ test('C15 Ravenbloom Student + Rebuttal + Stupefy: o Student dispara duas vezes;
     }
     if (d.player === 1 && d.options.some((o) => o.obj === st.id) && d.kind !== 'priority') return pickObj(d, st);
     if (/Rebuttal: pagar/.test(d.prompt)) return ['yes'];
-    if (/Rebuttal: refazer|Rebuttal: escolher novo/.test(d.prompt)) return ['no'];
+    if (/Rebuttal: refazer|Rebuttal: escolher novo|Rebuttal: fazer novas escolhas/.test(d.prompt)) return ['no'];
     return undefined;
   });
   assert.match(s.log(40), /ganha o controle de Stupefy/);
