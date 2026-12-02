@@ -12,7 +12,8 @@
   "text": "[Backline] (I must be assigned combat damage last.)\nYour [Temporary] effects at my battlefield don't trigger."
  },
  "VEN-044": {
-  "text": "When you play your first card each turn, if I'm at a battlefield, your next card costs [2][Rune][Rune] less."
+  "text": "When you play your first card each turn, if I'm at a battlefield, the next card you play this turn costs [2][Rune][Rune] less.",
+  "errata": true
  },
  "VEN-086": {
   "text": "[Empower] [Body][Body] ([Body][Body]: Empower me. Use only if not Empowered.)\n[Empowered] If a spell or ability that chooses me would stun me, give me -[Might], or return me to hand, give me +3 [Might] instead."

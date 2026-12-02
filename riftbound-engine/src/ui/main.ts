@@ -25,6 +25,7 @@ import * as tut from './tutorial';
 import { ladderEndButtons, ladderEndNote, ladderRecord, type LadderMatch } from './ladder';
 import { ladderCodes, ladderHtml, onLadderClick, setLadderHooks } from './ladderscreen';
 import { initTour, knownGames, tourRecord, tourTagOf, type TourTag } from './tournamentsync';
+import { metaArtCodes, metaHtml, onMetaClick, setMetaHooks } from './metascreen';
 import { onTourClick, setHash, setTourHooks, showTour, tourArtCodes, tourHtml, type TourRoom } from './tournamentscreen';
 import type { DeckList, GameConfig } from '../engine/engine';
 import { chainTargets, liveCombat, locKey, matchDrop, moveCombat, moveTargets, type CombatPreview, type Drop } from './interact';
@@ -730,7 +731,7 @@ let flashOpt: string | null = null;
 let zoom: string | null = null;
 /** Tela fora da partida: mesa (configuração), decks, desafios, a escada contra a IA (src/ui/ladder.ts), o torneio
  *  entre amigos (src/ui/tournamentscreen.ts), o ranking ou o perfil (src/ui/profile.ts). */
-let page: 'setup' | 'decks' | 'challenges' | 'ladder' | 'tour' | 'ranking' | 'profile' = 'setup';
+let page: 'setup' | 'decks' | 'challenges' | 'ladder' | 'tour' | 'ranking' | 'profile' | 'meta' = 'setup';
 let logOpen = true;
 /** Unidades escolhidas para mover (clique direto na unidade pronta), válidas enquanto a decisão raiz não muda. */
 let moveSel: string[] = [];
@@ -764,6 +765,9 @@ interface ArmNext {
   none: boolean;
 }
 let armCache: { key: string; opt: string; info: ArmNext | null } | null = null;
+/** Painel com mais de uma ação (Jogar / Esconder...) e nenhuma escolhida: o jogador tentou confirmar (clique de novo
+ *  na carta, Enter) — o painel pede para escolher uma (antes não acontecia nada, sem explicação). */
+let armNeedPick = false;
 /** Ordem escolhida para os efeitos simultâneos (de cima para baixo: a ordem em que resolvem). */
 let trigOrder: { key: string; items: Option[] } | null = null;
 /** Ordem confirmada: o que ainda vai para a pilha (na ordem de entrada), respondida sozinha a cada pergunta de ordem. */
@@ -1008,6 +1012,7 @@ function armVerb(opt: string): string {
 }
 function arm(id: string, opt: string | null) {
   armed = { id, opt, key: decKey() };
+  armNeedPick = false;
   moveSel = [];
   ctxMenu = null;
   showAllOpts = false;
@@ -2709,13 +2714,14 @@ function armPanelHtml(eng: Engine, d: Decision): string {
   const hints = opt ? rulingHints(eng, d, opt) : [];
   const hintHtml = hints.map((h) => `<p class="tt-ruling">⚖ ${esc(h)}</p>`).join('');
   const go = opt ? `<button class="primary" data-act="armgo">${armVerb(opt)}<kbd>Enter</kbd></button>` : '';
+  const pickNote = !opt && armNeedPick ? `<p class="tt-armpick" role="alert">Escolha uma das ações acima (${acts.map((x) => esc(x.label.split(' ')[0])).join(' ou ')}) para confirmar.</p>` : '';
   const up = [...frame.armObjs].some((id) => {
     const t = eng.objs[id];
     return !!t && t.controller === view && (t.zone === 'legend' || t.zone === 'champion' || (t.zone === 'board' && t.loc?.t === 'base'));
   }) || frame.armLocs.has(`base:${view}`);
   return `<div class="tt-arm${up ? '' : ' down'}" role="dialog" aria-label="Confirmar ${esc(cd.name)}">
     <div class="tt-armhead">${artUrl(o.code) ? `<img src="${artUrl(o.code)}" alt="" draggable="false" data-hover="${o.id}">` : ''}<div><b class="tt-armname">${esc(cd.name)}</b>${what}</div></div>
-    ${rows}${text}${next}${hintHtml}
+    ${rows}${pickNote}${text}${next}${hintHtml}
     <div class="btns">${go}<button data-act="disarm">Cancelar <kbd>Esc</kbd></button>${touchUi() ? '<button data-act="armzoom">Ver carta</button>' : ''}</div>
   </div>`;
 }
@@ -3095,7 +3101,7 @@ function setupHtml(): string {
       <div class="modegroup" role="radiogroup" aria-label="Adversário">${MODES.map(
         (m) => `<button type="button" role="radio" class="mode${settings.opponent === m.id ? ' on' : ''}" data-act="mode" data-mode="${m.id}" aria-checked="${settings.opponent === m.id}"><b>${m.t}</b><span>${m.s}</span></button>`,
       ).join('')}</div>
-      <div class="modegroup aux">${tut.homeButton()}<button type="button" class="mode aux" data-act="decks"><b>Meus decks</b><span>Montar, importar e exportar</span></button><button type="button" class="mode aux" data-act="history"><b>Histórico</b><span>Partidas, replays e estatísticas</span></button><button type="button" class="mode aux" data-act="importopen"><b>Abrir replay</b><span>De um arquivo ou relatório</span></button><button type="button" class="mode aux" data-act="challenges"><b>Desafios</b><span>Vença neste turno</span></button><button type="button" class="mode aux ladder" data-act="ladder"><b>Escada</b><span>5 adversários seguidos contra a IA</span></button><button type="button" class="mode aux tour" data-act="tour"><b>Torneio</b><span>Chave ou pontos corridos entre amigos</span></button><button type="button" class="mode aux" data-act="ranking"><b>Ranking</b><span>${rating.rankStore().elo} pontos · amigos online</span></button><button type="button" class="mode aux" data-act="profile"><b>Perfil</b><span>Pontuação, vitórias e decks</span></button></div>
+      <div class="modegroup aux">${tut.homeButton()}<button type="button" class="mode aux" data-act="decks"><b>Meus decks</b><span>Montar, importar e exportar</span></button><button type="button" class="mode aux" data-act="history"><b>Histórico</b><span>Partidas, replays e estatísticas</span></button><button type="button" class="mode aux" data-act="importopen"><b>Abrir replay</b><span>De um arquivo ou relatório</span></button><button type="button" class="mode aux" data-act="challenges"><b>Desafios</b><span>Vença neste turno</span></button><button type="button" class="mode aux ladder" data-act="ladder"><b>Escada</b><span>5 adversários seguidos contra a IA</span></button><button type="button" class="mode aux tour" data-act="tour"><b>Torneio</b><span>Chave ou pontos corridos entre amigos</span></button><button type="button" class="mode aux" data-act="ranking"><b>Ranking</b><span>${rating.rankStore().elo} pontos · amigos online</span></button><button type="button" class="mode aux" data-act="profile"><b>Perfil</b><span>Pontuação, vitórias e decks</span></button><button type="button" class="mode aux meta" data-act="meta"><b>Decks do meta</b><span>Melhores listas de cada lenda</span></button></div>
     </nav>`;
   const summary = `${settings.opponent === 'ai' ? `Contra a IA (${AI_LEVELS.find((l) => l.id === settings.aiLevel)!.t})` : 'Passa-e-joga'} · ${settings.format === 'padrao' ? 'Padrão' : 'Casual'} · campos ${settings.bfMode === 'random' ? 'sorteados' : 'escolhidos'}`;
   return `<header class="topbar"><div class="brand">Riftbound <span>mesa</span></div><div class="turninfo"><button type="button" class="tb-acct" data-act="profile" title="Ver o perfil">${esc(acc.profile().name)} <span>${rating.rankStore().elo}</span></button></div>
@@ -3295,7 +3301,7 @@ function render() {
     for (const el of Array.from(document.querySelectorAll<HTMLElement>('.tt-mat .card[data-obj]')))
       before.set(el.dataset.obj!, { r: el.getBoundingClientRect(), bomb: el.classList.contains('bomb'), unit: el.classList.contains('unit'), art: el.querySelector<HTMLImageElement>('img.art')?.src || '' });
   recordIfOver(); // antes de desenhar: o quadro do fim já mostra o resultado gravado (escada: próximo degrau / vidas)
-  app.innerHTML = game ? gameHtml() : page === 'decks' ? deckbuilderHtml() : page === 'challenges' ? challengesHtml(acc.profile().name) : page === 'ladder' ? ladderHtml(ladderTopbar()) + modalHtml() : page === 'tour' ? tourHtml(ladderTopbar()) + modalHtml() : page === 'ranking' ? rankingHtml(ladderTopbar()) : page === 'profile' ? profileHtml(ladderTopbar()) : setupHtml() + modalHtml();
+  app.innerHTML = game ? gameHtml() : page === 'decks' ? deckbuilderHtml() : page === 'challenges' ? challengesHtml(acc.profile().name) : page === 'ladder' ? ladderHtml(ladderTopbar()) + modalHtml() : page === 'tour' ? tourHtml(ladderTopbar()) + modalHtml() : page === 'meta' ? metaHtml(ladderTopbar()) + modalHtml() : page === 'ranking' ? rankingHtml(ladderTopbar()) : page === 'profile' ? profileHtml(ladderTopbar()) : setupHtml() + modalHtml();
   if (focusId) {
     const el = document.getElementById(focusId) as HTMLInputElement | null;
     if (el && el !== document.activeElement) {
@@ -3341,6 +3347,8 @@ function render() {
         ? [...RUNE_CODES, ...ladderCodes()]
       : page === 'tour'
         ? tourArtCodes()
+      : page === 'meta'
+        ? metaArtCodes()
       : page === 'profile'
         ? profileCodes()
         : [
@@ -3423,6 +3431,7 @@ function onClick(ev: MouseEvent) {
   if (!game && page === 'decks' && onDbClick(t)) return;
   if (onLadderClick(t)) return;
   if (!game && page === 'tour' && onTourClick(t)) return;
+  if (!game && page === 'meta' && onMetaClick(t)) return;
   if (onProfileClick(t)) return;
   // clique fora do menu da carta fecha o menu (e segue valendo como clique normal)
   if (ctxMenu && !t.closest('.tt-ctx')) {
@@ -3447,6 +3456,10 @@ function onClick(ev: MouseEvent) {
     }
     if (el && el.dataset.obj === armed.id && !t.closest('.tt-dock')) {
       if (armed.opt) armGo(armed.opt);
+      else {
+        armNeedPick = true;
+        render();
+      }
       return;
     }
     const keep = t.closest('[data-opt],[data-act]') || (el && (rootActs(el.dataset.obj!).length || frame.movable.has(el.dataset.obj!)));
@@ -3829,6 +3842,13 @@ function onClick(ev: MouseEvent) {
       dbState.view = 'edit';
       dbState.deckId = act.dataset.deck!;
       dbState.sample = [];
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (a === 'meta') {
+      pickSeat = null;
+      page = 'meta';
       render();
       window.scrollTo(0, 0);
       return;
@@ -4412,6 +4432,13 @@ function onKey(ev: KeyboardEvent) {
       armGo(armed.opt);
       return;
     }
+    if (armed) {
+      // mais de uma ação e nenhuma escolhida: pede para escolher (Enter não pode adivinhar qual)
+      ev.preventDefault();
+      armNeedPick = true;
+      render();
+      return;
+    }
     const trig = document.querySelector<HTMLButtonElement>('[data-act=trigok]');
     if (trig) {
       ev.preventDefault();
@@ -4651,6 +4678,31 @@ function enterTourRoom(r: TourRoom) {
   openRoom(r.role, r.room, { pub: false, name: r.name, tour: { tag: r.tag, deck: r.deck } });
   window.scrollTo(0, 0);
 }
+// decks do meta (src/ui/metascreen.ts): salvar, jogar ou abrir no editor uma lista de torneio
+setMetaHooks({
+  render: () => render(),
+  home: () => {
+    page = 'setup';
+    render();
+    window.scrollTo(0, 0);
+  },
+  play: (choice) => {
+    page = 'setup';
+    settings.decks[0] = choice;
+    if (settings.opponent === 'online' && !net) settings.opponent = 'ai';
+    save();
+    render();
+    window.scrollTo(0, 0);
+  },
+  edit: (id) => {
+    page = 'decks';
+    dbState.view = 'edit';
+    dbState.deckId = id;
+    dbState.sample = [];
+    render();
+    window.scrollTo(0, 0);
+  },
+});
 setTourHooks({
   render: () => render(),
   home: () => {

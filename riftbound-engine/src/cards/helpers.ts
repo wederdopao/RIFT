@@ -163,7 +163,14 @@ export function showedOff(c: { g: Ctx['g']; self: Obj; data?: Record<string, any
   return d && d.showOffVer !== undefined && c.self.zoneVersion - d.showOffVer <= 2 ? d.showOff : null;
 }
 
-/** "Você pode fazer novas escolhas" para um item da pilha (regras 751-755): Mystic Reversal, Rebuttal. `who` = nome no texto das perguntas. */
+/**
+ * "Você pode fazer novas escolhas" para um item da pilha: Mystic Reversal, Rebuttal. `who` = nome no texto das perguntas.
+ * Rulings 12/2026 (patch notes das Core Rules do Radiance, "making new choices", substitui o modelo do FAQ do Vendetta):
+ * ou o jogador não refaz nada, ou refaz TODAS as decisões (modos/campos, alvos de cada execução, destinos) — pode repetir
+ * as mesmas, mas não refazer só uma parte; o conjunto novo inteiro tem de ser legal (sem como, ficam as anteriores);
+ * custos que as novas escolhas gerariam (Deflect) são ignorados (755); e cada alvo escolhido dispara de novo os efeitos de
+ * "quando escolhido", mesmo que seja o mesmo alvo de antes.
+ */
 export function* newChoices(c: Ctx, item: ChainItem, who = g0name(c)) {
   const g = c.g;
   const ab = item.ability;
@@ -171,102 +178,71 @@ export function* newChoices(c: Ctx, item: ChainItem, who = g0name(c)) {
   const extra = item.moreRepeats || []; // outras instâncias de Repeat pagas (820.3)
   const execs = 1 + (item.repeatIds ? 1 : 0) + extra.length;
   const ctxOf = (data: Record<string, any>, rep: number): Ctx => ({ ...item.ctx, data, rep });
-  const prevTargets = new Set([...item.targetIds.flat(), ...(item.repeatIds || []).flat(), ...extra.flatMap((r) => r.ids.flat())]);
-  let data = item.ctx.data;
-  let ids: string[][][] = [item.targetIds, ...(item.repeatIds ? [item.repeatIds] : []), ...extra.map((r) => r.ids)];
-  const vers: number[][][] = [item.targetVers, ...(item.repeatVers ? [item.repeatVers] : []), ...extra.map((r) => r.vers)];
-  let remade = false;
+  const ids0: string[][][] = [item.targetIds, ...(item.repeatIds ? [item.repeatIds] : []), ...extra.map((r) => r.ids)];
+  const hasTargets = ids0.some((r) => r.length > 0) || Array.from({ length: execs }, (_, r) => g.specsOf(ab, ctxOf(item.ctx.data, r)).length).some((n) => n > 0);
+  if (!ab.prepare && !ab.choose && !hasTargets) return; // nada a escolher
+  const cur = ids0
+    .flat(2)
+    .map((id) => g.objs[id] && g.describe(g.objs[id]))
+    .filter(Boolean)
+    .join(', ');
+  if (!(yield* g.yesNo(c.p, `${who}: fazer novas escolhas para ${name}? (refaz todas: modos, novo(s) alvo(s) e destinos; pode repetir as mesmas)${cur ? ` Atual: ${cur}` : ''}`)))
+    return;
+  const fail = () => g.say(`${who}: não há como fazer um conjunto novo de escolhas legal para ${name}; ficam as anteriores.`, c.p);
 
-  // grupos de alvo têm candidatos suficientes com estas escolhas de modo?
-  const enough = (d: Record<string, any>) => {
-    for (let r = 0; r < execs; r++)
-      for (const spec of g.specsOf(ab, ctxOf(d, r))) if (g.targetCandidates(ctxOf(d, r), spec).length < (spec.min ?? 1)) return false;
-    return true;
-  };
+  // 1. modos / campos escolhidos antes dos alvos (cada execução do Repeat tem os próprios, 820.2.a)
+  const data = { ...item.ctx.data };
+  if (ab.prepare) for (let r = 0; r < execs; r++) if (!(yield* ab.prepare(ctxOf(data, r)))) return fail();
 
-  // 1. modos / campos escolhidos antes dos alvos
-  if (ab.prepare && (yield* g.yesNo(c.p, `${who}: refazer as escolhas de modo/campo de ${name}?`))) {
-    const d2 = { ...data };
-    // cada execução (Repeat) tem as próprias escolhas de modo/campo (820.2.a)
-    let ok = true;
-    for (let r = 0; r < execs && ok; r++) ok = yield* ab.prepare(ctxOf(d2, r));
-    if (ok && enough(d2)) {
-      data = d2;
-      remade = true;
-    } else g.say(`${who}: não há como refazer essas escolhas de ${name}; ficam as anteriores.`, c.p);
-  }
-
-  // 2. alvos (de cada execução); depois de refazer modos, todos os alvos são escolhidos de novo
+  // 2. todos os alvos de cada execução, de novo
   const newIds: string[][][] = [];
   const newVers: number[][][] = [];
-  let changed = remade;
   for (let r = 0; r < execs; r++) {
     const cr = ctxOf(data, r);
     const specs = g.specsOf(ab, cr);
     const out: string[][] = [];
     const outV: number[][] = [];
-    for (let si = 0; si < specs.length; si++) {
-      const spec = specs[si];
-      const cur = remade ? [] : ids[r][si] || [];
-      cr.targets = out.map((grp) => grp.map((id) => g.objs[id])); // novo: alvos já escolhidos visíveis aos filtros seguintes, como em chooseTargets (Strike Down)
+    for (const spec of specs) {
+      cr.targets = out.map((grp) => grp.map((id) => g.objs[id])); // alvos já escolhidos visíveis aos filtros seguintes (Strike Down)
       const cands = g.targetCandidates(cr, spec);
       const min = spec.min ?? 1;
       const max = spec.max ?? 1;
-      let pick = cur;
-      const must = remade || si >= (ids[r] || []).length;
-      if (cands.length >= min && cands.length > 0) {
-        const curTxt = cur.length ? cur.map((id) => g.describe(g.objs[id])).join(', ') : 'nenhum';
-        const want =
-          must ||
-          (yield* g.yesNo(c.p, `${who}: escolher novo(s) alvo(s) para "${spec.prompt}"${execs > 1 ? ` (${r + 1}ª execução)` : ''}? Atual: ${curTxt}`));
-        if (want) {
-          pick = yield* g.ask(
+      if (cands.length < min) return fail();
+      const pick = cands.length
+        ? yield* g.ask(
             c.p,
             'choose',
-            spec.prompt,
+            `${spec.prompt}${execs > 1 ? ` (${r + 1}ª execução)` : ''}`,
             cands.map((o) => ({ id: o.id, label: g.describe(o), obj: o.id })),
             Math.min(min, cands.length),
             Math.min(max, cands.length),
-          );
-          if (pick.join() !== cur.join()) changed = true;
-        }
-      }
+          )
+        : [];
       out.push(pick);
-      // alvo mantido conserva a versão original (se já tinha mudado de zona, continua ilegal)
-      outV.push(pick === cur && !remade ? vers[r]?.[si] || [] : pick.map((id) => g.objs[id].zoneVersion));
+      outV.push(pick.map((id) => g.objs[id].zoneVersion));
     }
     newIds.push(out);
     newVers.push(outV);
   }
-  ids = newIds;
 
-  // 3. escolhas depois dos alvos (destinos): obrigatórias se os alvos mudaram, senão opcionais
-  if (ab.choose) {
-    const redo = changed || (yield* g.yesNo(c.p, `${who}: escolher novo destino para ${name}?`));
-    if (redo) {
-      const d2 = { ...data };
-      let ok = true;
-      for (let r = 0; r < execs && ok; r++) ok = yield* ab.choose(ctxOf(d2, r), ids[r]);
-      if (ok) data = d2;
-    }
-  }
+  // 3. escolhas depois dos alvos (destinos)
+  if (ab.choose) for (let r = 0; r < execs; r++) if (!(yield* ab.choose(ctxOf(data, r), newIds[r]))) return fail();
 
   // grava as novas escolhas no item
   item.ctx.data = data;
-  item.targetIds = ids[0];
+  item.targetIds = newIds[0];
   item.targetVers = newVers[0];
   if (item.repeatIds) {
-    item.repeatIds = ids[1];
+    item.repeatIds = newIds[1];
     item.repeatVers = newVers[1];
   }
   const off = item.repeatIds ? 2 : 1;
   extra.forEach((r, j) => {
-    r.ids = ids[off + j];
+    r.ids = newIds[off + j];
     r.vers = newVers[off + j];
   });
-  // novos alvos disparam efeitos de "quando escolhido" (regra 754)
-  for (const id of new Set(ids.flat(2)))
-    if (!prevTargets.has(id)) g.emit({ type: 'chosen', obj: g.objs[id], by: c.p, source: g.objs[item.sourceId] });
+  // todos os alvos escolhidos disparam "quando escolhido" (754), também os repetidos
+  for (const id of new Set(newIds.flat(2))) g.emit({ type: 'chosen', obj: g.objs[id], by: c.p, source: g.objs[item.sourceId] });
 }
 
 const g0name = (c: Ctx) => c.g.name(c.self);

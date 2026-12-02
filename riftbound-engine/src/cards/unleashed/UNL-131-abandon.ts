@@ -18,7 +18,10 @@ registerCard({
       const sp = c.targets[0][0];
       if (!sp) return;
       const item = g.chainItemOf(sp);
-      if (item) {
+      // FAQ oficial do Vendetta (Abandon × Mel, Newly Awakened): o spell que não pode ser anulado não é anulado; como
+      // ele não iria para o descarte agora, a substituição "volta para a mão" não tem o que substituir — só o Predict.
+      if (item && g.cantBeCountered(item)) g.say(`${item.label} não pode ser anulado.`);
+      else if (item) {
         g.chain = g.chain.filter((x) => x !== item);
         if (item.recycleAfter) g.recycleCard(sp);
         else g.toZone(sp, 'hand');

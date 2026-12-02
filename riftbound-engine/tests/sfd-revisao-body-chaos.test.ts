@@ -37,9 +37,11 @@ test('Mystic Reversal: refaz as escolhas de TODAS as execuções de um spell com
   assert.equal(item.moreRepeats?.length, 1, 'duas instâncias de Repeat pagas');
   s.pick('Jogar Mystic Reversal', 1);
   s.passAll(2);
+  // rulings 12/2026 (patch notes do Radiance): uma pergunta só; depois TODAS as escolhas de todas as execuções são refeitas
+  assert.match(s.d.prompt, /novas escolhas/, s.d.prompt);
+  s.pick('Sim');
   for (let r = 0; r < 3; r++) {
-    assert.match(s.d.prompt, new RegExp(`novo\\(s\\) alvo.*\\(${r + 1}ª execução\\)`), s.d.prompt);
-    s.pick('Sim');
+    assert.match(s.d.prompt, new RegExp(`\\(${r + 1}ª execução\\)`), s.d.prompt);
     s.pickObj(b[r]);
   }
   for (let i = 0; i < 3; i++) if (/para onde/.test(s.d.prompt)) s.pick('Campo Vazio A');
@@ -125,7 +127,10 @@ function hideAt(s: Scenario, p: P, code: string, i: number): Obj {
   return o;
 }
 
-test('Black Market Broker: spell escondido roubado por Mystic Reversal ainda foi jogado por quem o jogou (FAQ #8801, #8138)', () => {
+// mudou (dez/2026): o FAQ oficial do Vendetta (Ravenbloom Student + Rebuttal + Stupefy) diz que os gatilhos de "quando
+// você joga" veem quem controla o spell quando ele resolve (419.4.a) — vale sobre o FAQ riftjudge #8801/#8138: o Broker
+// de A não dispara pelo spell que B passou a controlar.
+test('Black Market Broker: spell escondido roubado por Mystic Reversal resolve sob o controle de B — o Broker de A não dispara', () => {
   const s = new Scenario();
   s.put(0, 'SFD-121', base(0)); // Broker de A
   const u = s.put(0, 'OGN-175', BF0);
@@ -141,7 +146,7 @@ test('Black Market Broker: spell escondido roubado por Mystic Reversal ainda foi
   for (let i = 0; i < 4 && /novo|refazer|destino/.test(s.d.prompt); i++) s.pick('Não');
   s.passAll();
   const gold = s.e.gearOf(0).filter((g) => g.code === 'TOK-GOLD');
-  assert.equal(gold.length, 1, 'A jogou o spell escondido: o Broker dele dá o Gold\n' + s.log(20));
+  assert.equal(gold.length, 0, 'B controla o spell que resolveu: o Broker de A não dá o Gold\n' + s.log(20));
 });
 
 void BF1;

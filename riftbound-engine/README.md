@@ -37,6 +37,8 @@ Projeto de fã, sem fins comerciais, feito sob a política "Legal Jibber Jabber"
   por confronto direto e saldo de pontos de partida), melhor de 1 ou de 3, deck fixo ou trocável. Entra-se por código
   ou link (`#torneio-XXXXXX`); cada confronto é uma sala online normal e o resultado (com o replay) volta sozinho; o
   organizador é a fonte da verdade, corrige resultados e dá W.O. Fica na conta (`Profile.tournaments`).
+- **Decks do meta** (`src/ui/metascreen.ts`): escolher uma lenda e ver as listas do top 4 de torneios recentes
+  (retrato do RiftMeta: `npm run metadecks` antes de publicar), salvar nos meus decks, jogar ou copiar o código.
 - **Mesa de verdade** (`src/ui/main.ts`, seção "mesa"; lógica pura em `src/ui/interact.ts`): tapete com oponente em
   cima e você embaixo, os campos de batalha no meio, mão em leque, runas como cartas (exauridas deitadas; a lenda
   também gira), pilhas com contagem, trilhas de pontos nas laterais e prévia grande da carta ao apontar.
@@ -150,6 +152,8 @@ node scripts/uioverlap.mjs                                  # a barra cobre algu
 node scripts/uireplay.mjs <pasta>                           # relatório baixado → aberto no replay → lances → continuar
 node scripts/tutorialplay.mjs <pasta>                       # tutorial inteiro pela mesa, com prints de cada passo
 node scripts/laddershot.mjs <pasta>                         # prints da escada contra a IA (SIZES=1920x1080,1366x768,390x844)
+npm run metadecks                                            # atualiza src/data/metadecks.json (decks do meta, RiftMeta)
+node scripts/metashot.mjs <pasta>                            # decks do meta pela interface (site servido)
 node scripts/mqttbroker.cjs 8888 & node scripts/tourtest.mjs <pasta>   # torneio com 3 navegadores (MODE=room também)
 node scripts/rankingtest.mjs <pasta>                        # ranking: partida online inteira entre duas contas + prints
 ```

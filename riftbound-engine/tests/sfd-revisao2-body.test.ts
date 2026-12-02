@@ -60,7 +60,7 @@ test('Strike Down roubado por Mystic Reversal: o equipamento oferecido é o da n
   // B refaz as escolhas: a unidade aliada dele (v), o inimigo (u) e o equipamento a soltar (o de v)
   for (let i = 0; i < 12 && s.g.current && s.d.kind !== 'action'; i++) {
     const p = s.d.prompt;
-    if (/escolher novo/.test(p)) s.pick('Sim');
+    if (/novas escolhas/.test(p)) s.pick('Sim'); // rulings 12/2026: uma pergunta, refaz todas
     else if (/qual unidade aliada equipada/.test(p)) s.pickObj(v);
     else if (/dano em qual unidade inimiga/.test(p)) s.pickObj(u);
     else if (/soltar qual equipamento/.test(p)) {

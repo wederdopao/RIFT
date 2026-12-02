@@ -72,8 +72,8 @@ test('Mystic Reversal: manter o alvo antigo (agora aliado) faz o Charm errar o a
   s.pick('base de B');
   s.pick('Jogar Mystic Reversal', 1);
   s.passAll(2);
-  s.pick('Não'); // mantém o alvo
-  s.pick('Não'); // mantém o destino
+  // rulings 12/2026 (patch notes do Radiance): uma pergunta só — refazer todas as escolhas ou nenhuma
+  s.pick('Não'); // mantém o alvo e o destino
   s.passAll();
   assert.deepEqual(mine.loc, BF0, 'a unidade agora é aliada do controlador do Charm: alvo ilegal\n' + s.log());
 });

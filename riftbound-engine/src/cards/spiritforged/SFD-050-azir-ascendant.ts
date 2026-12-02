@@ -8,7 +8,9 @@ import { E } from '../helpers';
 // As instruções seguem a ordem do texto: primeiro os movimentos, depois o anexar (FAQ #11652). Movimento impedido
 // (Vilemaw's Lair) é ignorado e o resto acontece (FAQ #9708). Cada cópia do texto (Svellsongur) tem o próprio
 // "uma vez por turno".
-const keyOf = (c: Ctx) => `azir:${c.gear?.id ?? 'impresso'}`; // cópia do Svellsongur: c.gear
+// Cópia (Shady Spectacles): cada vez que vira cópia é uma habilidade nova, com o próprio "uma vez por turno" (FAQ oficial
+// do Vendetta: Sand Soldier copiando Azir, Ascendant; reanexar dá direito a usar de novo) — o.data.copySeq.
+const keyOf = (c: Ctx) => `azir:${c.gear?.id ?? 'impresso'}${c.self.data?.copyWhile ? `:copia${c.self.data.copySeq}` : ''}`; // cópia do Svellsongur: c.gear
 registerCard({
   code: 'SFD-050',
   activated: [

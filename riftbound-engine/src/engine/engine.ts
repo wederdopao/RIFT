@@ -148,6 +148,11 @@ interface Pending {
    * os itens pendentes de antes nem com os de depois: vai para a pilha na ordem em que foi adicionado (337.1.b, 388.2).
    */
   reflexive?: boolean;
+  /**
+   * Novo (FAQ oficial do Vendetta, Hwei, Brooding Painter): reflexivos criados juntos pela mesma instrução (um por tipo da
+   * carta descartada) são simultâneos entre si: o controlador escolhe a ordem. Mesmo número = mesmo grupo.
+   */
+  reflexiveGroup?: number;
 }
 
 export interface TempEffect {
@@ -312,6 +317,17 @@ export class Engine {
   payingFor?: { src: Obj; p: P };
   /** Novo (Radiance): local escolhido para a jogada em andamento (Hunters' Circle: desconto por local). */
   playingLoc?: Loc;
+  /**
+   * Novo (FAQ do Radiance, Restorationist + Iron Revenant; 356.1.a): carta sendo jogada enquanto os custos são pagos —
+   * já saiu da zona de onde é jogada (está pendente na pilha), então custos como "banir do descarte" não a veem.
+   */
+  playingObj?: Obj;
+  /**
+   * Novo (FAQ do Radiance, Atakhan + Mordekaiser; 357.1, 357.2): cartas que foram para o descarte pelos custos adicionais
+   * não padrão da jogada em andamento (matar como custo). Energia e Power são pagos antes desses custos, então elas ainda
+   * não estavam no descarte quando o Power é pago (Iron Revenant não pode bani-las para pagar).
+   */
+  playingCostTrash = new Set<string>();
   /** Novo: limpeza de combate em andamento (regra 428.5.c.2: mortes atribuídas ao dano de combate). */
   combatCleanup = false;
   chainOpenedByTrigger = false;
@@ -723,7 +739,9 @@ export class Engine {
    * (padrão: fase principal do próprio turno, estado neutro aberto; 818.1.c.5 permite outro).
    */
   canEquip(p: P, gear: Obj, timing: 'main' | 'focus' | 'priority'): boolean {
-    if (gear.zone !== 'board' || gear.controller !== p || gear.attachedTo || !this.isGear(gear) || this.isUnit(gear) || !this.hasEquip(gear)) return false;
+    // rulings 12/2026 (patch notes do Radiance, Lady of Clockwork; 718.6): um equipamento que é unidade ainda pode ativar o
+    // Equip (o custo é pago), mas a resolução não anexa nada (unidades não podem ser anexadas; ver attach)
+    if (gear.zone !== 'board' || gear.controller !== p || gear.attachedTo || !this.isGear(gear) || !this.hasEquip(gear)) return false;
     const t = this.baseScript(gear).equipTiming;
     if (timing === 'main' && p !== this.active) return false;
     if (timing === 'focus' && !t) return false;
@@ -876,10 +894,16 @@ export class Engine {
       }
     m += this.script(o).mightMod?.(this, o) || 0;
     for (const src of this.auraSources())
-      for (const a of this.script(src).auras || []) if (a.might) m += a.might(this, src, o);
+      for (const a of this.script(src).auras || [])
+        if (a.might) {
+          const v = a.might(this, src, o);
+          if (v < 0 && this.auraRedExcl === src.controller) continue; // novo (Ahri, Confident): ver checkAuraReduce
+          m += v;
+        }
     // auras de Might negativo com mínimo (Leona, Zealot)
     for (const src of this.auraSources())
       for (const a of this.script(src).auras || []) {
+        if (this.auraRedExcl === src.controller) continue; // novo (Ahri, Confident): ver checkAuraReduce
         const r = a.mightFloor?.(this, src, o);
         if (r) {
           neg += r.might;
@@ -910,7 +934,31 @@ export class Engine {
     // novo (UNL fury): dano dobrado (Lotus Trap): a duplicação vale na atribuição, o mínimo que vira letal depois de
     // dobrado (465.2.c.4.a, 465.2.c.5; riftboundfaq.com/cards/lotus-trap)
     const dbl = this.doubleDamageOf(o);
+    // novo (FAQ oficial do Vendetta, Ki Barrier + Lotus Trap): o controlador escolheu prevenir antes de dobrar (372):
+    // a prevenção absorve o dano atribuído e o que sobra é dobrado
+    if (dbl && o.prevent > 0 && this.damageOrder(o) === 'prevent') return o.prevent + Math.max(1, Math.ceil((need - o.prevent) / 2 ** dbl));
     return dbl ? Math.max(1, Math.ceil(need / 2 ** dbl)) : need;
+  }
+  /**
+   * Novo (FAQ oficial do Vendetta, Ki Barrier + Lotus Trap): ordem das substituições de dano numa unidade com prevenção
+   * parcial (Ki Barrier: `prevent`) e dano dobrado (Lotus Trap). Quem escolhe é o controlador da unidade (372). No
+   * combate a escolha é perguntada na atribuição (askDamageOrder; 465.2.c.5) e vale para aquele dano; fora do combate o
+   * motor não tem como perguntar no meio de dealDamage e aplica a prevenção primeiro (a ordem que causa menos dano à
+   * unidade e guarda mais prevenção).
+   */
+  damageOrder(u: Obj): 'prevent' | 'double' {
+    return u.data?.dmgOrder === 'double' ? 'double' : 'prevent';
+  }
+  /** Novo (Ki Barrier + Lotus Trap): no combate, o controlador de cada unidade com as duas substituições escolhe a ordem. */
+  *askDamageOrder(units: Obj[]): Gen {
+    for (const u of units) {
+      if (!(u.prevent > 0 && this.doubleDamageOf(u) > 0)) continue;
+      const [k] = yield* this.ask(u.controller, 'choose', `Dano de combate em ${this.name(u)}: qual substituição se aplica primeiro?`, [
+        { id: 'prevent', label: `Prevenir primeiro (prevenção de ${u.prevent}), depois dobrar o que sobrar`, obj: u.id },
+        { id: 'double', label: `Dobrar primeiro, depois prevenir (prevenção de ${u.prevent})`, obj: u.id },
+      ]);
+      (u.data ||= {}).dmgOrder = k === 'double' ? 'double' : 'prevent';
+    }
   }
   /** Novo (UNL fury): quantas vezes o dano causado a `o` é dobrado neste turno (efeitos 'doubleDamage', Lotus Trap). */
   doubleDamageOf(o: Obj): number {
@@ -937,7 +985,10 @@ export class Engine {
   }
   giveMight(o: Obj, n: number, until: 'turn' | 'combat' = 'turn', floor?: number) {
     if (o.zone !== 'board') return;
-    if (n < 0 && this.isUnit(o) && this.chosenReplace(o, 'mightReduce')) return; // novo (VEN-086)
+    // novo (FAQ oficial do Vendetta, Stupefy num Gangplank empoderado de 1 [M]): já no mínimo, o "-1 até o mínimo de 1"
+    // vira -0: não há -[Might] a substituir (477.3.b)
+    const snapsToZero = n < 0 && floor !== undefined && this.isUnit(o) && this.might(o) <= floor;
+    if (n < 0 && this.isUnit(o) && !snapsToZero && this.chosenReplace(o, 'mightReduce')) return; // novo (VEN-086)
     // novo (Vendetta): Might a mais dado por spell/habilidade (Aura.mightGiveMod: Mel, Newly Awakened)
     if (this.resolving > 0 && this.isUnit(o)) {
       const by = this.resolvingBy;
@@ -998,6 +1049,7 @@ export class Engine {
       delete o.data.flowBy;
       zone = 'banish';
     }
+    if (zone === 'trash' && this.playingObj && this.payingFor?.src === this.playingObj) this.playingCostTrash.add(o.id); // novo (ver playingCostTrash)
     const wasBoard = o.zone === 'board';
     const lastLoc = this.locOf(o);
     // novo: evento genérico de saída do tabuleiro (morrer, voltar à mão, banir, reciclar...); attached = o que estava
@@ -1156,6 +1208,9 @@ export class Engine {
     o.code = src.code;
     // novo (VEN-137 Shady Spectacles): "for as long as this is attached to it" — a cópia acaba quando o gear se solta
     if (whileAttached) (o.data ||= {}).copyWhile = { gear: whileAttached.id, prev };
+    // novo (FAQ oficial do Vendetta, Sand Soldier copiando Azir, Ascendant): cada cópia traz habilidades novas (outra
+    // instância): "uma vez por turno" das habilidades copiadas conta por cópia (o.data.copySeq)
+    (o.data ||= {}).copySeq = (o.data.copySeq || 0) + 1;
     this.say(`${before} se torna uma cópia de ${this.name(src)}${whileAttached ? ` enquanto ${this.name(whileAttached)} estiver anexado` : ''}.`);
     return true;
   }
@@ -1551,6 +1606,12 @@ export class Engine {
     // (com o Bonus Damage). No combate a atribuição já contou a duplicação (lethalNeed): dobrar aqui dá o mesmo total
     // (465.2.c.5). Com as prevenções de hoje (todo o dano) a ordem das substituições (372) não muda o resultado.
     const dbl = this.doubleDamageOf(u);
+    // novo (FAQ oficial do Vendetta, Ki Barrier + Lotus Trap): prevenção parcial antes de dobrar, se for a ordem escolhida
+    if (dbl && d > 0 && u.prevent > 0 && this.damageOrder(u) === 'prevent' && !this.effects.some((e) => e.target === u.id && e.flag === 'preventNextDamage')) {
+      const pr = Math.min(u.prevent, d);
+      u.prevent -= pr;
+      d -= pr;
+    }
     if (dbl && d > 0) d *= 2 ** dbl;
     // novo (SFD): "da próxima vez que esta unidade fosse receber dano neste turno, previna-o" (Counter Strike): previne
     // todo esse dano, já com o Bonus Damage (437.1.a.1); dano todo prevenido não conta como causado (437.4)
@@ -3552,7 +3613,10 @@ export class Engine {
         // FAQ #9917 do LeBlanc, Deceiver: "resolvem na ordem inversa de adição"). O motor separa esses momentos nos
         // gatilhos reflexivos (Pending.reflexive): o grupo da vez vai até o primeiro reflexivo, e um reflexivo é sozinho.
         // Entre jogadores segue 383.3.d.1 (o do turno primeiro), como antes.
-        const cut = mine[0].reflexive ? 1 : mine.findIndex((m) => m.reflexive);
+        let cut = mine[0].reflexive ? 1 : mine.findIndex((m) => m.reflexive);
+        // novo (Hwei): reflexivos do mesmo grupo (Pending.reflexiveGroup) vão juntos e o jogador escolhe a ordem
+        const rg = mine[0].reflexive ? mine[0].reflexiveGroup : undefined;
+        if (rg !== undefined) while (cut < mine.length && mine[cut].reflexive && mine[cut].reflexiveGroup === rg) cut++;
         const group = cut < 0 ? mine : mine.slice(0, cut);
         if (group.length > 1 && new Set(group.map((m) => m.label + m.sourceId)).size > 1) {
           const ids = yield* this.ask(
@@ -3772,13 +3836,22 @@ export class Engine {
       // via: 'hidden'/'flow' quando o spell foi jogado escondido ou do descarte (Ember Monk)
       const via = item.flow ? 'flow' : item.ctx.hiddenBf !== undefined ? 'hidden' : undefined;
       // novo: ganhar o controle do spell não faz o novo controlador tê-lo jogado (FAQ riftjudge #8801: jogado uma vez só)
-      const by = item.playedBy ?? item.controller;
+      // mudou (FAQ oficial do Vendetta, Ravenbloom Student + Rebuttal + Stupefy, sobre o FAQ riftjudge #8801): os gatilhos de
+      // "quando você joga" (419.4.a) veem quem controla o spell que resolveu — quem ganhou o controle (Rebuttal, Mystic
+      // Reversal) dispara o Student; o "jogado" das checagens não disparadas (Battering Ram, Legion) continua sendo de quem
+      // o finalizou (419.4.b: lista `played`, que não muda).
+      const by = item.controller;
       // novo (revisão UNL fury): o spell jogado de novo enquanto resolvia (Dancing Grenade) gravou a energia da jogada
       // nova; "se você gastou [4]" desta jogada vê a energia dela (Revna, Jhin, Virtuoso, Forgotten Library)
       if (item.spentE !== undefined) (card.data ||= {}).spentE = item.spentE;
       this.emit({ type: 'play', obj: card, player: by, spell: true, via });
       this.emitCardPlayed(card, by, via); // Darius, Trifarian
     }
+  }
+  /** Novo (FAQ oficial do Vendetta, Abandon × Mel): o item não pode ser anulado (as mesmas condições de counter()). */
+  cantBeCountered(item: ChainItem): boolean {
+    if (item.cardId && this.script(this.objs[item.cardId]).uncounterable) return true;
+    return this.auraSources().some((src) => (this.script(src).auras || []).some((a) => a.uncounterable?.(this, src, item)));
   }
   counter(item: ChainItem) {
     if (item.cardId && this.script(this.objs[item.cardId]).uncounterable) return this.say(`${item.label} não pode ser anulado.`);
@@ -3908,6 +3981,7 @@ export class Engine {
         }
       });
       this.checkMighty(); // novo: "fica Mighty" (709)
+      this.checkAuraReduce(); // novo (FAQ do Radiance, Ahri, Confident): -[M] de efeito contínuo que passa a valer
       if (!changed) {
         this.lastResolvedId = undefined; // novo: a atribuição "item que resolveu antes da limpeza" vale só para esta limpeza
         return;
@@ -3957,6 +4031,45 @@ export class Engine {
     }
   }
 
+  /**
+   * Novo (patch notes das Core Rules do Radiance, Ahri, Confident): "reduzir o Might" = um objeto seu faz uma unidade
+   * receber efeito de -[M]. Efeito contínuo (aura: Leona, Zealot) conta quando a redução que os objetos de p aplicam
+   * passa de 0 para diferente de 0 — Discipline numa unidade atordoada de 1 [M] perto da Leona (-0 → -2) dispara; numa
+   * de 3 [M] que já tinha -2 da Leona, não. Emite 'mightReduce' com by = p (o -[M] de spell/habilidade já emite em
+   * giveMight). Só calcula quando algum gatilho espera 'mightReduce'; a 1ª observação de uma unidade não emite.
+   */
+  private auraRedExcl?: P;
+  private auraRed = new Map<string, number[]>();
+  checkAuraReduce() {
+    const listened = this.delayed.some((d) => d.on === 'mightReduce') || this.auraSources().some((src) => (this.script(src).triggers || []).some((t) => t.on === 'mightReduce' || (Array.isArray(t.on) && t.on.includes('mightReduce'))));
+    if (!listened) {
+      this.auraRed.clear();
+      return;
+    }
+    const us = this.units();
+    const reds = this.withAuraCache(() =>
+      us.map((u) => {
+        const m = this.might(u);
+        return ([0, 1] as P[]).map((p) => {
+          this.auraRedExcl = p;
+          try {
+            return Math.max(0, this.might(u) - m);
+          } finally {
+            this.auraRedExcl = undefined;
+          }
+        });
+      }),
+    );
+    const seen = new Map<string, number[]>();
+    for (const [i, u] of us.entries()) {
+      const key = `${u.id}:${u.zoneVersion}`;
+      const prev = this.auraRed.get(key);
+      seen.set(key, reds[i]);
+      if (!prev) continue;
+      for (const p of [0, 1] as P[]) if (reds[i][p] > 0 && prev[p] === 0) this.emit({ type: 'mightReduce', unit: u, amount: -reds[i][p], by: p, aura: true });
+    }
+    this.auraRed = seen;
+  }
   /** Algum gatilho (de carta, lenda, campo ou atrasado) espera o evento 'mighty'? */
   private mightyListened(): boolean {
     if (this.delayed.some((d) => d.on === 'mighty')) return true;
@@ -4297,6 +4410,7 @@ export class Engine {
       const aM = atk.reduce((s, u) => s + this.combatMight(u), 0);
       const dM = def.reduce((s, u) => s + this.combatMight(u), 0);
       this.say(`Dano de combate: ${this.pname(A)} ${aM} × ${dM} ${this.pname(D)}.`);
+      yield* this.askDamageOrder([...atk, ...def]); // novo (Ki Barrier + Lotus Trap): ordem das substituições, na atribuição
       const a = yield* this.assignDamage(A, aM, def);
       const d = yield* this.assignDamage(D, dM, atk);
       sd.excess = [0, 0];
@@ -4306,6 +4420,7 @@ export class Engine {
       for (const id of a.map.keys()) this.objs[id].lastDamagedBy = A;
       for (const id of d.map.keys()) this.objs[id].lastDamagedBy = D;
       for (const [id, n] of [...a.map, ...d.map]) this.dealDamage(this.objs[id], n);
+      for (const u of [...atk, ...def]) if (u.data?.dmgOrder) delete u.data.dmgOrder; // novo: a ordem valeu para este dano
     }
     // limpeza de combate: mortes, cura, retorno dos atacantes
     this.combatCleanup = true; // mortes desta limpeza são atribuídas ao dano de combate (regra 428.5.c.2)
@@ -4369,6 +4484,8 @@ export class Engine {
   /** Lista de ações legais para p no momento: 'main' (estado neutro aberto), 'focus' (showdown) ou 'priority' (pilha). */
   actionOptions(p: P, timing: 'main' | 'focus' | 'priority'): Option[] {
     this.playingLoc = undefined;
+    this.playingObj = undefined; // novo (ver playingObj)
+    this.playingCostTrash.clear();
     return this.withAuraCache(() => this.actionOptionsRaw(p, timing));
   }
   private actionOptionsRaw(p: P, timing: 'main' | 'focus' | 'priority'): Option[] {
@@ -4672,7 +4789,27 @@ export class Engine {
     // novo (UNL mind): custo alternativo da própria carta (Jhin, Meticulous Killer)
     const own = this.altCostFor(p, o, via);
     const alt2 = own ? this.cheapestCost(p, o, { base: own, add: locAdd, plain: [], post: [] }) : null;
-    if (!this.asPayFor(this.playUse(o), () => this.canPay(p, cost, k === 'spell') || (!!alt && this.canPay(p, alt, k === 'spell')) || (!!alt2 && this.canPay(p, alt2, k === 'spell')))) return false;
+    if (!this.asPayFor(this.playUse(o), () => this.canPay(p, cost, k === 'spell') || (!!alt && this.canPay(p, alt, k === 'spell')) || (!!alt2 && this.canPay(p, alt2, k === 'spell')))) {
+      // novo (FAQ do Radiance, Hunters' Circle + Baron Nashor): desconto que depende do local da jogada (Aura.costMod com
+      // g.playingLoc) vale na finalização: a carta pode ser jogada se der para pagar em algum local permitido
+      const locs: Loc[] = k === 'unit' ? this.unitLocations(p, o, via, timing) : k === 'gear' && kw.deploy ? this.bfs.map((_, i) => ({ t: 'bf', i }) as Loc) : [];
+      const prev = this.playingLoc;
+      let okAt = false;
+      try {
+        for (const l of locs) {
+          if (l.t !== 'bf') continue;
+          this.playingLoc = l;
+          const cl = this.cheapestCost(p, o, { base: base0, add: locAdd, plain: [], post: [] });
+          if (this.asPayFor(this.playUse(o), () => this.canPay(p, cl, k === 'spell'))) {
+            okAt = true;
+            break;
+          }
+        }
+      } finally {
+        this.playingLoc = prev;
+      }
+      if (!okAt) return false;
+    }
     if (sc.mandatoryCost && !sc.mandatoryCost.canPay(this, o, p)) return false;
     return true;
   }
@@ -4964,6 +5101,8 @@ export class Engine {
       },
       resolve: function* (c) {
         const u = c.targets[0][0];
+        // rulings 12/2026: equipamento que virou unidade não se anexa (143.5, 718.6): a habilidade resolve sem efeito
+        if (u && gear.zone === 'board' && c.g.isUnit(gear)) return c.g.say(`${c.g.name(gear)} é uma unidade: unidades não podem ser anexadas, o Equip não faz nada.`, c.p);
         if (u && gear.zone === 'board') c.g.attach(gear, u, c.p, { viaEquip: true });
       },
     };
@@ -5204,6 +5343,8 @@ export class Engine {
       loc = locs[Number(ids[0])];
     }
     this.playingLoc = k === 'unit' || k === 'gear' ? loc : undefined;
+    this.playingObj = o; // novo (ver playingObj)
+    this.playingCostTrash.clear();
     const b0: CostBuild = { base: free ? NO_COST : this.baseCostFor(o, via), add: NO_COST, plain: [], post: [] };
     // novo (Vendetta): custo adicional do local escolhido (opcional: descontos de componente valem, 356.4.c)
     if (locAdd && !free) b0.add = yield* this.chooseCostVariant(p, `${this.name(o)}: qual desconto usar no custo adicional?`, this.addCostVariants(p, o, 'optional', locAdd), () => true);
@@ -5243,6 +5384,8 @@ export class Engine {
     yield* this.asPayForG(use, this.payG(p, cost, forSpell));
     this.notePaid(p, o); // novo (Vendetta): Aura.onPaid (descontos "uma vez por turno")
     this.playingLoc = undefined;
+    this.playingObj = undefined;
+    this.playingCostTrash.clear();
     // novo (UNL): 5. checar legalidade — local que só valia pelo Ambush precisa continuar valendo depois dos custos
     // (unidades de p lá, ou a permissão da carta); senão a jogada inteira é desfeita (822.3, 806.4.b, 813.4.b)
     if (k === 'unit' && c.data.ambushOnly && loc.t === 'bf' && !this.ambushBfs(p, o, c).includes(loc.i))
@@ -5351,6 +5494,21 @@ export class Engine {
     // local exigido pelo efeito proibido (Mageseeker Warden): a jogada é impossível e é ignorada (regra 358.3.a)
     if (k === 'unit' && locHint && !this.playLocOk(p, o, locHint)) return this.say(`${this.pname(p)} não pode jogar ${this.name(o)} em ${this.locName(locHint)}.`, p);
     let loc: Loc = locHint && this.playLocOk(p, o, locHint) ? locHint : { t: 'base', p };
+    // rulings 12/2026 (FAQ do Vendetta, Temporal Breach + Dragon Roost + Elder Dragon; 054.2): o efeito exige um local e o
+    // custo adicional de local (Dragon Roost: "if they do, they play it to this battlefield") exige outro — duas exigências
+    // positivas contraditórias: o jogador escolhe qual cumprir (restrições continuam valendo: paidLocations confere playLocOk)
+    if (k === 'unit' && locHint && !opts.allFree) {
+      const paidH = this.paidLocations(p, o, 'effect', 'effect', [loc]).filter((x) => this.asPayFor('unit', () => this.canPay(p, this.cheapestCost(p, o, { ...b0, add: x.cost }))));
+      if (paidH.length) {
+        const opts2 = [loc, ...paidH.map((x) => x.loc)];
+        const ids = yield* this.ask(p, 'choose', `Jogar ${this.name(o)} onde?`, opts2.map((l, i) => ({ id: String(i), label: i === 0 ? this.locName(l) : `${this.locName(l)} (custo adicional ${this.costText(paidH[i - 1].cost)})`, obj: l.t === 'bf' ? this.bfs[l.i].objId : undefined })), 1, 1, false, 'location');
+        const li = Number(ids[0]);
+        if (li > 0) {
+          loc = opts2[li];
+          b0.add = this.addCost(b0.add, paidH[li - 1].cost);
+        }
+      }
+    }
     if (k === 'unit' && !locHint) {
       const extra = [...(this.script(o).extraPlayBfs?.(this, o, p) || []), ...this.auraPlayBfs(p, o)]; // locais extras da carta (Deadbloom Predator, FAQ riftjudge #5654); novo (UNL body): de outra carta (Arachnoid Horror)
       // novo (revisão UNL body): o Ambush é permissão de local (822.1.c) e vale também jogada por efeito sem local fixo
@@ -5372,6 +5530,8 @@ export class Engine {
     // novo (UNL): escolhas "enquanto você me joga" (355.1) também quando jogada por efeito / ignorando os custos
     if (sc.asPlayed && !(yield* sc.asPlayed(c))) return;
     this.playingLoc = loc; // novo (Vendetta): local da jogada também por efeito (Hunters' Circle)
+    this.playingObj = o; // novo (ver playingObj)
+    this.playingCostTrash.clear();
     const { cost: total, ready } = yield* this.asPayForG(use, this.chooseCosts(p, o, c, b0, false, !!opts.allFree));
     if (!opts.allFree && sc.mandatoryCost && !sc.mandatoryCost.canPay(this, o, p)) return this.say(`${this.name(o)}: ${sc.mandatoryCost.label}`, p);
     if (!this.asPayFor(use, () => this.canPay(p, total))) return this.say(`${this.pname(p)} não consegue pagar ${this.name(o)}.`, p);
@@ -5384,6 +5544,8 @@ export class Engine {
     yield* this.asPayForG(use, this.payG(p, total));
     this.notePaid(p, o); // novo (Vendetta): Aura.onPaid
     this.playingLoc = undefined;
+    this.playingObj = undefined;
+    this.playingCostTrash.clear();
     o.playedFrom = o.zone; // novo (revisão VEN): zona de onde a carta é jogada (Kennen, Heart of the Tempest)
     this.removeFromArrays(o);
     o.controller = p;
@@ -5716,6 +5878,8 @@ export class Engine {
     e.firstChannelDone = [...this.firstChannelDone] as [boolean, boolean];
     e.extraTurns = [...this.extraTurns];
     e.applyingReps = new Set(); // novo (370.2): estado só de uma substituição em andamento
+    e.auraRed = new Map(this.auraRed); // novo (Ahri, Confident: checkAuraReduce)
+    e.playingCostTrash = new Set(); // novo (ver playingCostTrash)
     e.log = [];
     e.chain = [];
     e.pending = [];
@@ -5798,6 +5962,9 @@ const WEAPONMASTER: AbilityDef = {
     const u = c.self;
     if (!eq || eq.zone !== 'board' || u.zone !== 'board' || !g.isUnit(u)) return;
     if (eq.attachedTo === u.id) return; // já está nesta unidade: anexar não faria nada (434.1.g)
+    // rulings 12/2026 (patch notes do Radiance, Lady of Clockwork): equipamento que é unidade não pode ser anexado — o
+    // gatilho do Weaponmaster não faz nada (nem paga o Equip)
+    if (g.isUnit(eq)) return g.say(`Weaponmaster: ${g.name(eq)} é uma unidade (unidades não podem ser anexadas); nada acontece.`, c.p);
     if (!g.hasEquip(eq)) return g.say(`${g.name(eq)} não tem custo de Equip: o Weaponmaster não consegue anexá-lo.`, c.p);
     const cost = g.weaponmasterCost(eq, u, c.p);
     // pagar pelo Weaponmaster não ativa o Equip (821.1.c.6): não é "usar habilidade de gear", então recursos "só para

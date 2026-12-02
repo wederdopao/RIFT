@@ -614,13 +614,14 @@ test('Mystic Reversal num spell com dois Repeats: as três execuções continuam
   drain(s);
   let asked = 0;
   for (let i = 0; i < 20 && s.g.current && !s.d.root; i++) {
-    if (/escolher novo/.test(s.d.prompt)) {
+    if (/novas escolhas/.test(s.d.prompt)) {
       asked++;
       s.pick('Não');
     } else if (s.d.kind === 'priority' || s.d.kind === 'focus') s.pick('Passar');
     else break;
   }
-  assert.ok(asked >= 3, `uma pergunta por execução (${asked})`);
+  // rulings 12/2026 (patch notes do Radiance): uma pergunta só — refazer todas as escolhas (de todas as execuções) ou nenhuma
+  assert.equal(asked, 1, `uma pergunta só (${asked})`);
   drain(s);
   assert.equal(e.chain.length, 0);
   assert.deepEqual([a, b, c3].map((u) => u.damage), [1, 1, 1]);
