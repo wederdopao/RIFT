@@ -132,9 +132,9 @@ test('Keeper of Masks: "Então faça isto" vai para a pilha; se o Keeper sai ant
 // Erro: "do the following based on the discarded card's type" são gatilhos reflexivos (387.1.b), um por tipo, que vão
 // para a pilha na ordem que o jogador escolher; as runas são escolhidas (alvos) ao finalizar o reflexivo, e qualquer
 // runa pode ser escolhida (FAQ oficial do Vendetta, Hwei + Patched Porobot).
-// mudou (microdetalhes UNL): um reflexivo que cria vários itens cria todos em ordem (388.2), e itens não simultâneos vão
-// para a pilha na ordem de adição (337.1.b): o do Gear (impresso antes) vai primeiro, sem pergunta de ordem.
-test('Hwei: descartar Unit Gear põe dois reflexivos na pilha, na ordem impressa; runa pronta pode ser alvo', () => {
+// mudou (dez/2026, FAQ oficial do Vendetta: "in your chosen order"): os reflexivos de uma carta descartada são
+// ordenados pelo jogador (aqui ele põe o do Gear primeiro).
+test('Hwei: descartar Unit Gear põe dois reflexivos na pilha, na ordem que o jogador escolher; runa pronta pode ser alvo', () => {
   const s = new Scenario();
   const e = s.e;
   const h = s.put(0, 'UNL-080', base(0));
@@ -146,7 +146,9 @@ test('Hwei: descartar Unit Gear põe dois reflexivos na pilha, na ordem impressa
   move(s, [h], e.name(e.bfs[0].objId));
   drain(s);
   s.pickObj(pb);
-  assert.match(s.d.prompt, /runas/, 'o reflexivo do Gear é finalizado primeiro, sem pergunta de ordem');
+  assert.match(s.d.prompt, /Qual vai para a pilha primeiro/, 'o jogador escolhe a ordem');
+  s.ok([s.d.options.find((o) => /runas/.test(o.label))!.id]);
+  assert.match(s.d.prompt, /runas/, 'o reflexivo do Gear é finalizado primeiro');
   assert.ok(s.d.options.some((o) => o.obj === rd.id), 'runa pronta também é alvo válido');
   s.ok([ex.id, rd.id]);
   assert.equal(e.chain.length >= 2, true, 'os dois reflexivos estão na pilha');

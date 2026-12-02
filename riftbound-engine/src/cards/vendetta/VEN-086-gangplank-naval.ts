@@ -3,8 +3,8 @@ import { E } from '../helpers';
 
 // VEN-086 Gangplank, Naval
 // [Empowered] "If a spell or ability that chooses me would stun me, give me -[Might], or return me to hand, give me +3
-// [Might] instead." — substituição (CardScript.replaceChosen). O +3 é "neste turno" (FAQ do Radiance 26/10/2026,
-// Transpositionist × Gangplank; FAQ do Vendetta 14/08, Switcheroo: "+3 [Might] this turn").
+// [Might] instead." — substituição (CardScript.replaceChosen). O +3 vale neste turno (antes: enquanto no tabuleiro):
+// FAQ do Vendetta 14/08 (Switcheroo, Blast Cone/Back Off) e do Radiance 26/10 (Transpositionist × Gangplank).
 registerCard({
   code: 'VEN-086',
   empower: E(0, 'Body', 'Body'),
