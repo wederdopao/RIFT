@@ -765,6 +765,9 @@ interface ArmNext {
   none: boolean;
 }
 let armCache: { key: string; opt: string; info: ArmNext | null } | null = null;
+/** Painel com mais de uma ação (Jogar / Esconder...) e nenhuma escolhida: o jogador tentou confirmar (clique de novo
+ *  na carta, Enter) — o painel pede para escolher uma (antes não acontecia nada, sem explicação). */
+let armNeedPick = false;
 /** Ordem escolhida para os efeitos simultâneos (de cima para baixo: a ordem em que resolvem). */
 let trigOrder: { key: string; items: Option[] } | null = null;
 /** Ordem confirmada: o que ainda vai para a pilha (na ordem de entrada), respondida sozinha a cada pergunta de ordem. */
@@ -1009,6 +1012,7 @@ function armVerb(opt: string): string {
 }
 function arm(id: string, opt: string | null) {
   armed = { id, opt, key: decKey() };
+  armNeedPick = false;
   moveSel = [];
   ctxMenu = null;
   showAllOpts = false;
@@ -2710,13 +2714,14 @@ function armPanelHtml(eng: Engine, d: Decision): string {
   const hints = opt ? rulingHints(eng, d, opt) : [];
   const hintHtml = hints.map((h) => `<p class="tt-ruling">⚖ ${esc(h)}</p>`).join('');
   const go = opt ? `<button class="primary" data-act="armgo">${armVerb(opt)}<kbd>Enter</kbd></button>` : '';
+  const pickNote = !opt && armNeedPick ? `<p class="tt-armpick" role="alert">Escolha uma das ações acima (${acts.map((x) => esc(x.label.split(' ')[0])).join(' ou ')}) para confirmar.</p>` : '';
   const up = [...frame.armObjs].some((id) => {
     const t = eng.objs[id];
     return !!t && t.controller === view && (t.zone === 'legend' || t.zone === 'champion' || (t.zone === 'board' && t.loc?.t === 'base'));
   }) || frame.armLocs.has(`base:${view}`);
   return `<div class="tt-arm${up ? '' : ' down'}" role="dialog" aria-label="Confirmar ${esc(cd.name)}">
     <div class="tt-armhead">${artUrl(o.code) ? `<img src="${artUrl(o.code)}" alt="" draggable="false" data-hover="${o.id}">` : ''}<div><b class="tt-armname">${esc(cd.name)}</b>${what}</div></div>
-    ${rows}${text}${next}${hintHtml}
+    ${rows}${pickNote}${text}${next}${hintHtml}
     <div class="btns">${go}<button data-act="disarm">Cancelar <kbd>Esc</kbd></button>${touchUi() ? '<button data-act="armzoom">Ver carta</button>' : ''}</div>
   </div>`;
 }
@@ -3451,6 +3456,10 @@ function onClick(ev: MouseEvent) {
     }
     if (el && el.dataset.obj === armed.id && !t.closest('.tt-dock')) {
       if (armed.opt) armGo(armed.opt);
+      else {
+        armNeedPick = true;
+        render();
+      }
       return;
     }
     const keep = t.closest('[data-opt],[data-act]') || (el && (rootActs(el.dataset.obj!).length || frame.movable.has(el.dataset.obj!)));
@@ -4421,6 +4430,13 @@ function onKey(ev: KeyboardEvent) {
     if (armed?.opt) {
       ev.preventDefault();
       armGo(armed.opt);
+      return;
+    }
+    if (armed) {
+      // mais de uma ação e nenhuma escolhida: pede para escolher (Enter não pode adivinhar qual)
+      ev.preventDefault();
+      armNeedPick = true;
+      render();
       return;
     }
     const trig = document.querySelector<HTMLButtonElement>('[data-act=trigok]');

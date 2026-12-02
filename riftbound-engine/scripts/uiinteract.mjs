@@ -166,6 +166,15 @@ async function step() {
       }
     }
     await page.waitForTimeout(60);
+    if ((await nAns()) === before && (await page.$('.tt-arm .tt-armpick'))) {
+      // carta com mais de uma ação (Jogar / Esconder) e nenhuma escolhida: o painel pede a escolha; escolhe e confirma
+      stats.armPick = (stats.armPick || 0) + 1;
+      const b = await page.$$('.tt-arm [data-act=arm]');
+      if (b.length) await b[rnd(b.length)].click();
+      await page.waitForTimeout(40);
+      await page.click('.tt-arm [data-act=armgo]').catch(() => {});
+      await page.waitForTimeout(60);
+    }
     if ((await nAns()) > before) stats.armOk++;
     else if (!(await page.$('.tt-dock .err'))) errors.push('confirmar não jogou: ' + (await page.$eval('.tt-dock', (e) => e.textContent).catch(() => '')).replace(/\s+/g, ' ').slice(0, 120));
     return;
