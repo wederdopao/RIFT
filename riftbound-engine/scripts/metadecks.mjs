@@ -161,4 +161,14 @@ const snapshot = {
   legends: out,
 };
 writeFileSync(OUT, JSON.stringify(snapshot));
+
+// memória de meta da IA (src/ai/ai.ts): por lenda, quantas cópias de cada carta aparecem nas listas (principal +
+// campeão) — com ela a IA imagina a mão provável do oponente sem olhar a de verdade
+const prior = {};
+for (const l of out) {
+  const w = {};
+  for (const d of l.decks) for (const [c, n] of [...d.deck.main, [d.deck.champion, 1]]) w[c] = (w[c] || 0) + n;
+  if (Object.keys(w).length) prior[l.code] = Object.entries(w).sort((a, b) => b[1] - a[1]);
+}
+writeFileSync('src/data/metaprior.json', JSON.stringify(prior));
 console.log(`${out.length} lendas, ${fetched} listas lidas, ${out.reduce((n, l) => n + l.decks.length, 0)} guardadas (${skipped} incompletas ficaram de fora); cartas sem correspondência: ${unknown} → ${OUT}`);

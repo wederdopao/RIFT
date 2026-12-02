@@ -7,7 +7,9 @@
 import { MANUAL_PAY, type Engine } from '../engine/engine';
 import { Game } from '../engine/game';
 import { IllegalAction, type Answer, type Decision, type Keywords, type Obj, type P } from '../engine/types';
-import { empowerSpecs, getScript } from '../engine/script';
+import { empowerSpecs, getScript, isImplemented } from '../engine/script';
+import { allCards, cardData, hasCard, kindOf } from '../engine/db';
+import metaPrior from '../data/metaprior.json';
 
 const opp = (p: P): P => (1 - p) as P;
 
@@ -38,6 +40,13 @@ interface Profile {
    */
   verifyK: number;
   verifyMs: number;
+  /**
+   * Mão provável do oponente na conferência: quantas mãos imaginar (0 = ele só move unidades, como antes) e quantas
+   * cartas dela ele tenta jogar no turno dele. A mão e o deck dele viram cartas sorteadas da memória de meta da lenda
+   * (src/data/metaprior.json, listas de torneio) — as cartas de verdade nunca entram.
+   */
+  guess: number;
+  oppPlays: number;
   /** Respostas fora da decisão de ação (pilha, showdown, escolhas). */
   replyBudget: number;
   replyMs: number;
@@ -49,9 +58,9 @@ interface Profile {
   lazy: number;
 }
 const PROFILES: Record<AiLevel, Profile> = {
-  easy: { budget: 40, ms: 300, myBr: 2, oppBr: 0, turnK: 0, depth: 0, turnMs: 0, verifyK: 0, verifyMs: 0, replyBudget: 8, replyMs: 200, myopic: true, slip: 0.3, idle: 0.15, lazy: 0.5 },
-  normal: { budget: 150, ms: 450, myBr: 4, oppBr: 2, turnK: 2, depth: 2, turnMs: 150, verifyK: 3, verifyMs: 200, replyBudget: 22, replyMs: 500, myopic: false, slip: 0, idle: 0, lazy: 0 },
-  hard: { budget: 340, ms: 1000, myBr: 5, oppBr: 3, turnK: 4, depth: 4, turnMs: 450, verifyK: 5, verifyMs: 450, replyBudget: 48, replyMs: 1100, myopic: false, slip: 0, idle: 0, lazy: 0 },
+  easy: { budget: 40, ms: 300, myBr: 2, oppBr: 0, turnK: 0, depth: 0, turnMs: 0, verifyK: 0, verifyMs: 0, guess: 0, oppPlays: 0, replyBudget: 8, replyMs: 200, myopic: true, slip: 0.3, idle: 0.15, lazy: 0.5 },
+  normal: { budget: 150, ms: 450, myBr: 4, oppBr: 2, turnK: 2, depth: 2, turnMs: 150, verifyK: 3, verifyMs: 200, guess: 0, oppPlays: 0, replyBudget: 22, replyMs: 500, myopic: false, slip: 0, idle: 0, lazy: 0 },
+  hard: { budget: 340, ms: 1000, myBr: 5, oppBr: 3, turnK: 4, depth: 4, turnMs: 450, verifyK: 5, verifyMs: 450, guess: 2, oppPlays: 3, replyBudget: 48, replyMs: 1100, myopic: false, slip: 0, idle: 0, lazy: 0 },
 };
 
 /**
@@ -125,6 +134,54 @@ class Sim {
       throw err;
     }
   }
+}
+
+// ───────────────────────────── mão provável do oponente ─────────────────────────────
+/**
+ * Cartas que a lenda do oponente costuma jogar, com peso: a memória de meta (listas de torneio, scripts/metadecks.mjs);
+ * lenda sem listas: qualquer carta implementada dos domínios dela (peso igual). É o que um jogador experiente sabe do
+ * meta — nada da partida de verdade.
+ */
+const priorCache = new Map<string, [string, number][]>();
+function oppPrior(legend: string): [string, number][] {
+  const hit = priorCache.get(legend);
+  if (hit) return hit;
+  const meta = ((metaPrior as unknown as Record<string, [string, number][]>)[legend] || []).filter(([c]) => hasCard(c) && isImplemented(c));
+  let out = meta;
+  if (out.length < 8) {
+    const doms = new Set(hasCard(legend) ? cardData(legend).domains : []);
+    out = allCards()
+      .filter((c) => /^(OGN|OGS|SFD|UNL|VEN|RAD)-\d+$/.test(c.code) && isImplemented(c.code) && c.domains.length && c.domains.every((d) => doms.has(d)))
+      .filter((c) => !['legend', 'battlefield', 'rune'].includes(kindOf(c.code)) && !/signature/i.test(c.type))
+      .map((c) => [c.code, 1] as [string, number]);
+  }
+  priorCache.set(legend, out);
+  return out;
+}
+/**
+ * Troca, numa cópia da partida, tudo o que `me` não vê do oponente (mão não revelada, deck) por cartas sorteadas da
+ * memória de meta; as cartas viradas dele nos campos ficam sem poder ser jogadas na simulação (não se sabe o que são).
+ * Determinístico pela semente: a mesma mão imaginada em todas as linhas que se comparam.
+ */
+function guessOppCards(e: Engine, me: P, seed: number) {
+  const o = opp(me);
+  const legend = e.legendsOf(o)[0];
+  const prior = legend ? oppPrior(legend.code) : [];
+  if (!prior.length) return;
+  const total = prior.reduce((t, [, w]) => t + w, 0);
+  let k = 0;
+  const draw = (): string => {
+    let r = chance(seed, k++, 91) * total;
+    for (const [c, w] of prior) if ((r -= w) <= 0) return c;
+    return prior[prior.length - 1][0];
+  };
+  const s = e.pl[o];
+  for (const id of [...s.hand, ...s.mainDeck]) {
+    const x = e.objs[id];
+    if (!x || x.revealed) continue;
+    x.code = draw();
+  }
+  for (const b of e.bfs) for (const id of b.facedown) if (e.objs[id]?.controller === o) e.objs[id].hiddenTurn = 1e9;
 }
 
 // ───────────────────────────── plano de jogo ─────────────────────────────
@@ -724,7 +781,24 @@ function* planActionIter(e: Engine, me: P, level: AiLevel | Partial<Profile>, ra
     for (let k = 0; k < top.length; k++) {
       const until = now() + Math.max(0, tEnd - now()) / (top.length - k);
       const x = top[k];
-      const v = oppTurnValue(start, x.end ?? x.r.path, me, opts, until);
+      let v: number | null;
+      if (prof.guess > 0) {
+        // a média de algumas mãos imaginadas (em cada uma o oponente faz o pior para a IA)
+        let sum = 0;
+        let n = 0;
+        for (let g = 0; g < prof.guess; g++) {
+          const seed = (e.cfg.seed ^ Math.imul(e.turn + 1, 0x2545f491) ^ Math.imul(g + 1, 0x68e31da5)) >>> 0;
+          const startG = (path: Step[]) => {
+            const sim = Sim.fromRoot(e);
+            guessOppCards(sim.e, me, seed);
+            for (const s2 of path) if (!sim.answer(s2.a)) return null;
+            return sim;
+          };
+          const r = oppTurnValue(startG, x.end ?? x.r.path, me, opts, now() + (until - now()) / (prof.guess - g), prof.oppPlays);
+          if (r !== null) (sum += r), n++;
+        }
+        v = n ? sum / n : null;
+      } else v = oppTurnValue(start, x.end ?? x.r.path, me, opts, until);
       if (v !== null) checked.push({ x, v: v - (x.id === 'end' ? 0 : 1) });
       yield;
       if (now() > tEnd && checked.length) break;
@@ -783,7 +857,7 @@ function* continueTurn(search: Search, r: Res, me: P, prof: Profile, until: numb
  * parado; combate, pontos de hold e gatilhos correm pelo motor. Devolve a pior mesa para a IA no fim do turno dele
  * (null se o caminho não se refaz). Pega o que a estimativa estática de ameaça erra: palavras-chave, gatilhos, empates.
  */
-function oppTurnValue(start: (path: Step[]) => Stepper | null, path: Step[], me: P, opts: EvalOpts, until: number): number | null {
+function oppTurnValue(start: (path: Step[]) => Stepper | null, path: Step[], me: P, opts: EvalOpts, until: number, plays = 0): number | null {
   const o = opp(me);
   // 1. até a primeira decisão de ação do oponente (a IA encerra o turno; o resto pela política rápida)
   let sim = start(path);
@@ -798,26 +872,22 @@ function oppTurnValue(start: (path: Step[]) => Stepper | null, path: Step[], me:
     if (!sim.answer(a)) return null;
   }
   const d0 = sim.cur!;
-  // 2. as respostas do oponente: ficar parado, ou mover as unidades da base para cada campo
-  const lines: Answer[][] = [[['end']]];
-  if (d0.options.some((x) => x.id === 'move')) {
-    if (!sim.answer(['move'])) return null;
-    const du = sim.cur;
-    if (du && du.kind === 'choose') {
-      const pick = du.options.filter((x) => {
-        const u = x.obj ? sim!.e.objs[x.obj] : undefined;
-        return u && u.loc?.t === 'base';
-      });
-      const ids = pick.slice(0, du.max).map((x) => x.id);
-      if (ids.length >= du.min && ids.length && sim.answer(ids)) {
-        const dd = sim.cur;
-        if (dd && dd.kind === 'choose')
-          for (const opt of dd.options) {
-            const x = opt.obj ? sim.e.objs[opt.obj] : undefined;
-            if (x && x.zone === 'battlefieldZone') lines.push([['move'], ids, [opt.id]]);
-          }
-      }
-    }
+  // 2. as linhas do oponente: jogar uma carta da mão (as mais caras que ele pode pagar; com a mão provável) ou não, e
+  //    depois ficar parado ou mover as unidades da base para cada campo
+  const bfIds = sim.e.bfs.map((b) => b.objId);
+  const playIds = plays
+    ? d0.options
+        .filter((x) => /^play:[^:]+:(hand|champion)$/.test(x.id))
+        .map((x) => ({ id: x.id, cost: (() => { const c = x.obj ? sim!.e.objs[x.obj] : undefined; return c ? sim!.e.data(c).energy + sim!.e.data(c).power : 0; })() }))
+        .sort((a, b) => b.cost - a.cost)
+        .slice(0, plays)
+        .map((x) => x.id)
+    : [];
+  const canMove = d0.options.some((x) => x.id === 'move');
+  const lines: { play?: string; to?: number }[] = [];
+  for (const play of [undefined, ...playIds]) {
+    lines.push({ play });
+    if (canMove) for (let j = 0; j < bfIds.length; j++) lines.push({ play, to: j });
   }
   // 3. cada linha até o fim do turno do oponente; vale a pior para a IA
   let worst: number | null = null;
@@ -825,15 +895,38 @@ function oppTurnValue(start: (path: Step[]) => Stepper | null, path: Step[], me:
     if (worst !== null && now() > until) break;
     sim = start(pre);
     if (!sim) return worst;
+    let played = !line.play;
+    let moved = line.to === undefined;
+    let moving = 0; // 1: escolhendo quem move; 2: escolhendo para onde
     let ok = true;
-    for (const a of line) if (!sim.answer(a)) ok = false;
-    if (!ok) continue;
     for (let i = 0; i < 300; i++) {
       const d = sim.cur;
       if (!d || sim.e.winner !== null) break;
       if (d.prompt === '__horizon' && d.player === o) break;
       if (d.kind === 'action' && d.player === me) break;
-      const a: Answer = d.kind === 'action' ? ['end'] : quickPick(d, sim.e);
+      let a: Answer;
+      if (d.kind === 'action' && d.player === o) {
+        if (!played) {
+          played = true;
+          a = d.options.some((x) => x.id === line.play) ? [line.play!] : ['end'];
+        } else if (!moved && d.options.some((x) => x.id === 'move')) {
+          moved = true;
+          moving = 1;
+          a = ['move'];
+        } else a = ['end'];
+      } else if (moving === 1 && d.player === o && d.kind === 'choose') {
+        moving = 2;
+        const base = d.options.filter((x) => {
+          const u = x.obj ? sim!.e.objs[x.obj] : undefined;
+          return u && u.loc?.t === 'base';
+        });
+        a = base.slice(0, d.max).map((x) => x.id);
+        if (a.length < d.min || !a.length) a = quickPick(d, sim.e);
+      } else if (moving === 2 && d.player === o && d.kind === 'choose') {
+        moving = 0;
+        const dest = d.options.find((x) => x.obj === bfIds[line.to!]);
+        a = dest ? [dest.id] : quickPick(d, sim.e);
+      } else a = quickPick(d, sim.e);
       if (!sim.answer(a)) {
         ok = false;
         break;

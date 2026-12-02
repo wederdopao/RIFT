@@ -9,6 +9,8 @@
 //   npx tsx tests/ai-vs.ts 96 --tune gearPerCost=2,normal.turnK=0   (muda pesos/nível da nova, para afinar)
 //   npx tsx tests/ai-vs.ts 96 --mirror     (espelho: os dois lados com o mesmo deck — mede só a habilidade)
 //   npx tsx tests/ai-vs.ts 96 --classic    (decks como antes: sem forçar lendas de Vendetta/Radiance)
+//   npx tsx tests/ai-vs.ts 96 --meta       (decks de torneio: listas do top 4 do retrato do RiftMeta, src/data/metadecks.json)
+//   npx tsx tests/ai-vs.ts 96 --old cur    (contra a cópia congelada da IA de 02/12/2026, tests/ai-cur.ts — mede a melhoria)
 // Por padrão, metade dos decks aleatórios usa lenda de Vendetta ou Radiance e prefere cartas desses sets (Empower, Flow,
 // Deploy, Bomb, Show Off, unit gear...).
 import '../src/cards';
@@ -22,6 +24,9 @@ import { checkDeck, fillExtraLegends } from '../src/engine/deckcheck';
 import { JINX_PRECON, LEE_SIN_PRECON } from '../src/decks/origins';
 import { AiPlayer as NewAi, quickPick, isAiLevel, tuneAi, type AiLevel } from '../src/ai/ai';
 import { AiPlayer as OldAi } from './ai-old';
+import { AiPlayer as CurAi } from './ai-cur';
+import metaData from '../src/data/metadecks.json';
+import { toDeckList, type MetaSnapshot } from '../src/ui/metadecks';
 
 type CD = { code: string; name: string; type: string; domains: string[]; tags: string[]; text: string; energy: number };
 const ALL = Object.values(cards as Record<string, CD>).filter((c) => /^(OGN|OGS|SFD|UNL|VEN|RAD)-\d+$/.test(c.code));
@@ -78,7 +83,24 @@ function buildDeck(rng: Rng, style: 'aggro' | 'ramp' | 'mid', venrad = false): D
   throw new Error('não consegui montar o deck');
 }
 
+/** Decks de torneio (retrato do RiftMeta): uma lista de cada lenda, as mais bem colocadas. */
+const META_DECKS: DeckList[] = (() => {
+  const out: DeckList[] = [];
+  for (const l of (metaData as unknown as MetaSnapshot).legends)
+    for (const d of l.decks.slice(0, 2)) {
+      const dl = fillExtraLegends(toDeckList(d), (n) => n - 1); // Neeko: lendas extras quaisquer
+      if (!checkDeck(dl).errors.length) out.push(dl);
+    }
+  return out;
+})();
 function deckPair(i: number): [DeckList, DeckList] {
+  if (meta) {
+    const rng = new Rng(i * 9173 + 11);
+    const a = META_DECKS[rng.int(META_DECKS.length)];
+    let b = META_DECKS[rng.int(META_DECKS.length)];
+    for (let k = 0; k < 5 && b.legend === a.legend; k++) b = META_DECKS[rng.int(META_DECKS.length)];
+    return mirror ? [a, a] : [a, b];
+  }
   if (i % 4 === 0) return [JINX_PRECON, LEE_SIN_PRECON];
   const rng = new Rng(i * 7717 + 3);
   const styles = ['aggro', 'ramp', 'mid'] as const;
@@ -92,6 +114,7 @@ function deckPair(i: number): [DeckList, DeckList] {
 const args = process.argv.slice(2);
 const classic = args.includes('--classic');
 const mirror = args.includes('--mirror');
+const meta = args.includes('--meta');
 const levelArg = args.includes('--level') ? args[args.indexOf('--level') + 1] : 'normal';
 if (!isAiLevel(levelArg)) throw new Error('--level: easy | normal | hard');
 const level: AiLevel = levelArg;
@@ -99,7 +122,9 @@ if (args.includes('--tune')) tuneAi(args[args.indexOf('--tune') + 1]); // ex.: -
 const n = Number(args[0] || 20);
 const shardArg = args.includes('--shard') ? args[args.indexOf('--shard') + 1] : '0/1';
 const [shard, shards] = shardArg.split('/').map(Number);
-const oldIsNew = args.includes('--old') && args[args.indexOf('--old') + 1] === 'new';
+const oldArg = args.includes('--old') ? args[args.indexOf('--old') + 1] : 'old';
+const oldIsNew = oldArg === 'new';
+const oldIsCur = oldArg === 'cur';
 const only = args.includes('--only') ? Number(args[args.indexOf('--only') + 1]) : null; // uma partida, com o registro
 
 let newWins = 0;
@@ -117,7 +142,7 @@ for (let k = 0; k < n; k++) {
   const first = (Math.floor(k / 2) % 2) as P; // e começa ou não
   const seed = 1000 + pairIdx;
   const g = new Game({ seed, decks, names: ['A', 'B'], firstPlayer: first });
-  const ais = [0, 1].map((p) => (p === newSide || oldIsNew ? new NewAi(p as P, p === newSide ? level : 'normal') : new OldAi(p as P)));
+  const ais = [0, 1].map((p) => (p === newSide || oldIsNew ? new NewAi(p as P, p === newSide ? level : 'normal') : oldIsCur ? new CurAi(p as P, 'normal') : new OldAi(p as P)));
   const t0 = Date.now();
   let shown = 0;
   for (let steps = 0; g.current && steps < 4000; steps++) {
