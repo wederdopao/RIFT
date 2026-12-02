@@ -86,7 +86,7 @@ export function applyScenario(e: Engine, sc: ScenarioSetup) {
   };
   const putPiece = (p: P, x0: Piece, loc: Loc) => {
     const x = spec(x0);
-    const o = e.newObj(x.code, p, 'setAside');
+    const o = e.newObj(x.code, p, 'setAside', x.code.startsWith('TOK-')); // fichas (Recruit, Mech...) montadas na mesa contam como fichas
     place(o, loc, x);
     for (const gc of x.gear ?? []) {
       const gr = e.newObj(gc, p, 'setAside');
