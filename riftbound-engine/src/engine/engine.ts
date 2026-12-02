@@ -4732,7 +4732,27 @@ export class Engine {
     // novo (UNL mind): custo alternativo da própria carta (Jhin, Meticulous Killer)
     const own = this.altCostFor(p, o, via);
     const alt2 = own ? this.cheapestCost(p, o, { base: own, add: locAdd, plain: [], post: [] }) : null;
-    if (!this.asPayFor(this.playUse(o), () => this.canPay(p, cost, k === 'spell') || (!!alt && this.canPay(p, alt, k === 'spell')) || (!!alt2 && this.canPay(p, alt2, k === 'spell')))) return false;
+    if (!this.asPayFor(this.playUse(o), () => this.canPay(p, cost, k === 'spell') || (!!alt && this.canPay(p, alt, k === 'spell')) || (!!alt2 && this.canPay(p, alt2, k === 'spell')))) {
+      // novo (FAQ do Radiance, Hunters' Circle + Baron Nashor): desconto que depende do local da jogada (Aura.costMod com
+      // g.playingLoc) vale na finalização: a carta pode ser jogada se der para pagar em algum local permitido
+      const locs: Loc[] = k === 'unit' ? this.unitLocations(p, o, via, timing) : k === 'gear' && kw.deploy ? this.bfs.map((_, i) => ({ t: 'bf', i }) as Loc) : [];
+      const prev = this.playingLoc;
+      let okAt = false;
+      try {
+        for (const l of locs) {
+          if (l.t !== 'bf') continue;
+          this.playingLoc = l;
+          const cl = this.cheapestCost(p, o, { base: base0, add: locAdd, plain: [], post: [] });
+          if (this.asPayFor(this.playUse(o), () => this.canPay(p, cl, k === 'spell'))) {
+            okAt = true;
+            break;
+          }
+        }
+      } finally {
+        this.playingLoc = prev;
+      }
+      if (!okAt) return false;
+    }
     if (sc.mandatoryCost && !sc.mandatoryCost.canPay(this, o, p)) return false;
     return true;
   }

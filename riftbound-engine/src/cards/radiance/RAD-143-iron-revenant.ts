@@ -3,7 +3,8 @@ import { E } from '../helpers';
 import { exhaustMe, disempowerMe, moveFriendlyUnit, chooseBf } from '../vendetta/leg-helpers';
 // RAD-143 Iron Revenant
 import { DOMAINS } from '../../engine/types';
-// "Spend this Power only to play units or gear": parte restrita do pool (adds.only).
+// "Spend this Power only to play units or gear": parte restrita do pool (adds.only). O FAQ do Radiance (26/10/2026)
+// responde "só unidades" a uma pergunta sobre "unidade ou gear"; sem errata do texto, fica o impresso (units or gear).
 // A carta sendo jogada do descarte (Meticulous Restorationist) já não está lá ao pagar (FAQ do Radiance; 356.1.a); a
 // unidade morta pelo custo adicional (Atakhan) ainda não está lá: Power antes de custos não padrão (357.1, 357.2).
 const inTrash = (c: { g: any; p: 0 | 1 }) =>

@@ -7,10 +7,9 @@ import { Scenario, RUNE } from './harness';
 import type { Decision, Obj, P } from '../src/engine/types';
 import { Game } from '../src/engine/game';
 import { scenarioDeck, type ScenarioSetup } from '../src/engine/scenario';
-import { NO_COST } from '../src/engine/types';
+import { banishTopPlayable } from '../src/cards/radiance/_rad';
 
 const BF0 = { t: 'bf', i: 0 } as const;
-const BF1 = { t: 'bf', i: 1 } as const;
 const base = (p: P) => ({ t: 'base', p }) as const;
 const rs = (code: string, n: number) => Array.from({ length: n }, () => code);
 const MIND = 'OGN-089';
@@ -185,17 +184,13 @@ test('B3 Transpositionist num Gangplank empoderado de 6: a volta vira +3 neste t
 });
 
 // ───────────── B4. Orianna, Lady of Clockwork ─────────────
-/** B joga o turno 1 e encerra; o turno de A começa e a Lady pergunta (gear escolhido por `gearCode`). */
+/** B joga o turno 1 e encerra; o turno de A começa e a Lady pergunta (gear escolhido por `pick`). */
 function ladyTurn(sc: ScenarioSetup, pick: (s: Scenario) => Obj | undefined) {
   const s = fromScenario(sc);
   s.pick('Encerrar o turno', 1);
-  const log: string[] = [];
   run(s, (d) => {
     if (/pagar \[1\] para escolher um gear/.test(d.prompt)) return pickBy(d, /Sim/);
-    if (/Lady of Clockwork: qual gear/.test(d.prompt)) {
-      log.push(d.prompt);
-      return [optOf(d, pick(s)!)!.id];
-    }
+    if (/Lady of Clockwork: qual gear/.test(d.prompt)) return [optOf(d, pick(s)!)!.id];
     return undefined;
   });
   return s;
@@ -506,4 +501,159 @@ test('B10 Atakhan + Mordekaiser: com outra carta no descarte, paga — e a morta
   assert.ok(s.e.units().some((u) => u.code === 'UNL-170'), s.log(20));
 });
 
-// FIM
+// ───────────── B11. Runeblade Anvil ("até a sua próxima Ending Phase") ─────────────
+/** O Anvil sai do tabuleiro no turno `turn` de `active` na fase `phase`; depois confere em quais momentos A pode jogar. */
+function anvil(active: P, phase: 'main' | 'ending') {
+  const s = new Scenario();
+  const e = s.e;
+  s.put(0, 'OGN-058', 'deckTop'); // Discipline (Reaction: dá para ver a permissão em qualquer momento)
+  s.runes(0, rs(RUNE.calm, 4));
+  s.put(0, YORDLE, base(0)); // alvo para a Discipline
+  const T = e.turn;
+  e.active = active;
+  e.phase = phase as any;
+  const card = banishTopPlayable({ g: e, p: 0 } as any)!;
+  const can = (turn: number, act: P, ph: 'main' | 'ending') => {
+    e.turn = turn;
+    e.active = act;
+    e.phase = ph as any;
+    return e.actionOptions(0, 'priority').some((o) => o.obj === card.id && /banida/.test(o.label));
+  };
+  return { T, can };
+}
+test('B11 Runeblade Anvil morto no turno do oponente: pode jogar até começar a Ending Phase do seu próximo turno', () => {
+  const { T, can } = anvil(1, 'main');
+  assert.equal(can(T, 1, 'ending'), true, 'ainda no turno do oponente (Ending dele)');
+  assert.equal(can(T + 1, 0, 'main'), true);
+  assert.equal(can(T + 1, 0, 'ending'), false, 'acabou quando começou a sua Ending Phase');
+});
+test('B11 Runeblade Anvil morto no seu turno: NÃO pode na Ending Phase desse mesmo turno', () => {
+  const { T, can } = anvil(0, 'main');
+  assert.equal(can(T, 0, 'main'), true);
+  assert.equal(can(T, 0, 'ending'), false);
+  assert.equal(can(T + 1, 1, 'main'), false);
+});
+test('B11 Runeblade Anvil morto na sua Ending Phase: pode até a Ending Phase do seu próximo turno', () => {
+  const { T, can } = anvil(0, 'ending');
+  assert.equal(can(T, 0, 'ending'), true);
+  assert.equal(can(T + 1, 1, 'main'), true);
+  assert.equal(can(T + 2, 0, 'main'), true);
+  assert.equal(can(T + 2, 0, 'ending'), false);
+});
+
+// ───────────── B12/B13. Baron Nashor + Hunters' Circle / Riven, The Exile ─────────────
+function baron(opts: { circle?: boolean; exile?: boolean; runes: number }) {
+  const s = new Scenario();
+  const e = s.e;
+  if (opts.circle) setBf(s, 0, 'RAD-163', 0);
+  else e.bfs[0].controller = 0;
+  if (opts.exile) setLegend(s, 0, 'RAD-149');
+  s.put(0, YORDLE, BF0); // A controla o campo 0
+  const b = s.put(0, 'UNL-147', 'hand');
+  s.runes(0, rs(RUNE.chaos, opts.runes));
+  s.go();
+  return { s, e, b };
+}
+test("B12 Hunters' Circle + Baron Nashor sem Baron Pit: joga por [9][C][C][C] (o desconto vale na finalização)", () => {
+  const { s, e, b } = baron({ circle: true, runes: 9 });
+  s.pick('Jogar Baron Nashor');
+  run(s, (d) => (/onde\?/.test(d.prompt) ? pickBy(d, /Hunters/) : undefined));
+  assert.equal(b.zone, 'board', s.log(15));
+  const pit = e.bfs.findIndex((x) => e.objs[x.objId].code === 'TOK-BARONPIT');
+  assert.ok(pit >= 0);
+  assert.equal(e.bfIndex(b), pit, 'entra no Baron Pit');
+  // sem o Hunters' Circle, 9 runas não bastam
+  const r2 = baron({ runes: 9 });
+  assert.ok(!r2.s.d.options.some((o) => /Jogar Baron Nashor/.test(o.label)));
+});
+test('B13 Riven, The Exile + Baron Nashor jogado num campo que você controla: entra PRONTO no Baron Pit', () => {
+  const { s, e, b } = baron({ exile: true, runes: 10 });
+  s.pick('Jogar Baron Nashor');
+  run(s, (d) => (/onde\?/.test(d.prompt) ? [d.options.find((o) => o.obj === e.bfs[0].objId)!.id] : undefined));
+  assert.equal(b.zone, 'board', s.log(15));
+  assert.equal(e.objs[e.bfs[e.bfIndex(b)].objId].code, 'TOK-BARONPIT');
+  assert.equal(b.exhausted, false, 'as duas substituições se aplicam: pronto no Baron Pit');
+});
+
+// ───────────── B14/B15. Riven, Broken Blade ─────────────
+function moveTo(s: Scenario, unitIds: string[], bfLabel: string) {
+  s.pick('Mover unidades');
+  if (s.d.prompt.startsWith('Quais unidades')) s.ok(unitIds);
+  if (s.d.prompt.startsWith('Para onde')) s.pick(bfLabel);
+}
+test('B14 Riven, Broken Blade: o "gastar meu buff" é conferido na RESOLUÇÃO (sem buff nessa hora, nada)', () => {
+  const s = new Scenario();
+  const e = s.e;
+  const riven = s.put(0, 'RAD-043', base(0));
+  riven.buffs = 1;
+  s.go();
+  moveTo(s, [riven.id], e.name(e.bfs[0].objId));
+  // o buff some antes de resolver (aqui, à mão): o modo "gastar meu buff" não tem o que gastar e não prepara
+  const push0 = e.pushChain.bind(e);
+  e.pushChain = (item) => {
+    if (/Riven/.test(item.label)) riven.buffs = 0;
+    return push0(item);
+  };
+  run(s, (d) => (/Riven: escolha um/.test(d.prompt) ? pickBy(d, /me preparar/) : undefined));
+  assert.equal(riven.exhausted, true, 'sem buff na resolução, não prepara: ' + s.log(15));
+});
+test('B14 Riven, Broken Blade: quando o gatilho vai para a pilha (finalizado), o buff ainda está lá', () => {
+  const s = new Scenario();
+  const e = s.e;
+  const riven = s.put(0, 'RAD-043', base(0));
+  riven.buffs = 1;
+  s.go();
+  let atPush = -1;
+  const push0 = e.pushChain.bind(e);
+  e.pushChain = (item) => {
+    if (/Riven/.test(item.label)) atPush = riven.buffs;
+    return push0(item);
+  };
+  moveTo(s, [riven.id], e.name(e.bfs[0].objId));
+  run(s, (d) => (/Riven: escolha um/.test(d.prompt) ? pickBy(d, /me preparar/) : undefined));
+  assert.equal(atPush, 1, 'não gastou ao finalizar: ' + s.log(15));
+  assert.equal(riven.buffs, 0, 'gastou ao resolver');
+  assert.equal(riven.exhausted, false);
+});
+test('B15 Riven, Broken Blade + Stellacorn Herder (movimento padrão): o gatilho de exaurir entra na pilha antes do de mover', () => {
+  const s = new Scenario();
+  const e = s.e;
+  const riven = s.put(0, 'RAD-043', base(0));
+  const herder = s.put(0, 'SFD-048', base(0));
+  s.go();
+  const pushed: string[] = [];
+  const push0 = e.pushChain.bind(e);
+  e.pushChain = (item) => {
+    pushed.push(item.label);
+    return push0(item);
+  };
+  moveTo(s, [riven.id, herder.id], e.name(e.bfs[0].objId));
+  run(s, (d) => (/Riven: escolha um/.test(d.prompt) ? pickBy(d, /Buff a mim/) : /ordem|primeiro/i.test(d.prompt) ? [d.options[0].id] : undefined));
+  const iR = pushed.findIndex((l) => /Riven/.test(l));
+  const iH = pushed.findIndex((l) => /Comprar 1/.test(l));
+  assert.ok(iR >= 0 && iH >= 0, pushed.join(' | ') + '\n' + s.log(15));
+  assert.ok(iR < iH, 'exaurir antes de mover: ' + pushed.join(' | '));
+  assert.equal(riven.buffs, 1);
+});
+
+// ───────────── B20. Possession + Ekko, Revolutionary (do oponente) ─────────────
+test('B20 Possession no Ekko, Revolutionary do oponente: pode usar a habilidade dele (banir e jogar de novo) e o controla quando volta', () => {
+  const s = new Scenario();
+  const e = s.e;
+  const ekko = s.put(1, 'RAD-021', BF0);
+  s.put(0, 'OGN-203', 'hand'); // Possession
+  s.put(0, YORDLE, 'hand'); // para descartar
+  s.runes(0, [...rs(RUNE.chaos, 8), ...rs(RUNE.fury, 2)]);
+  s.go();
+  s.pick('Jogar Possession');
+  run(s, (d) => (optOf(d, ekko) ? [optOf(d, ekko)!.id] : /^Como pagar/.test(d.prompt) ? [d.options[0].id] : undefined));
+  assert.equal(ekko.controller, 0, s.log(15));
+  assert.equal(ekko.loc?.t, 'base');
+  s.pick('Ekko, Revolutionary');
+  run(s, (d) => (/descartar qual/.test(d.prompt) ? [d.options[0].id] : undefined));
+  assert.equal(ekko.zone, 'board', s.log(15));
+  assert.equal(ekko.controller, 0, 'A joga e controla');
+  assert.equal(ekko.owner, 1);
+  assert.deepEqual(ekko.loc, base(0));
+});
+
