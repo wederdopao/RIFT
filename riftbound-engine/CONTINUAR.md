@@ -232,7 +232,8 @@ depois uma revisão independente por quem não escreveu. Verificação ao final:
   - Piltovan Forge: uma Gold usada no pagamento automático conta como "primeira habilidade de gear" (leitura literal).
   - Nasus (VEN-145) × Equip: usa o equipCost impresso (não o custo que depende da unidade).
   - Endless Riches: a substituição também bane a própria Endless Riches quando ela morre.
-  - Gangplank, Naval: o +3 de Might da substituição fica enquanto ele estiver no tabuleiro (texto sem duração).
+  - ~~Gangplank, Naval: o +3 fica enquanto ele estiver no tabuleiro~~ — os FAQs oficiais (Vendetta 14/08, Radiance 26/10)
+    dizem "+3 [M] this turn": corrigido em 12/2026.
   - Gear que vira unidade por efeito e morre não é visto como "unidade" por gatilhos de morte (o impresso é).
   - Unit gear não pode ser anexado/equipado a outra unidade.
   - Last Caress: ficha de unidade jogada conta como "a próxima unidade".
@@ -243,7 +244,7 @@ Testes em `tests/venrad-revisao-ven-b-{1,2,3,4}.test.ts`. Motor: `Obj.playedFrom
 `deflectCost` ignora todo o Deflect se um alvo está no Heisho; Flow dado por efeito vira custo alternativo de spell
 que já tem Flow (`altCostFor`); spell jogado por Flow é banido em qualquer saída da pilha (`data.flowBy`); evento
 `banish` com `by`; `empowerObj` usa `EmpowerSpec.max` e `disempower` tira um status (Kayle); ficha TOK-SHADOWCLONE
-com script. Casos sem ruling confirmados: Gangplank (+3 permanente), Nasus (Equip impresso), Piltovan Forge (Gold conta).
+com script. Casos sem ruling confirmados: Gangplank (+3 permanente — depois corrigido para "neste turno" pelo FAQ, 12/2026), Nasus (Equip impresso), Piltovan Forge (Gold conta).
 RiftJudge/playriftbound não acessíveis no contêiner: rulings vieram de resumos de busca.
 
 ## Menu inicial e deckbuilder novos (26/10/2026)
@@ -621,3 +622,38 @@ RiftJudge/playriftbound não acessíveis no contêiner: rulings vieram de resumo
   Só no site (`__RB_ART_HD__`): `artHd()` em art.ts para a carta grande (prévia, ampliada, mão/mulligan, escolhas,
   deckbuilder); a mesa continua com as leves de 360 px. Botão **Aa** (tecla A, `rb-bigtext` no aparelho, classe
   `html.rb-big`): prévia/ampliada/registro/deckbuilder maiores.
+
+## Saúde do main, ban list, rulings novos e decks do meta (02/12/2026, branch claude/torneio)
+- **Rodada de saúde** (main de 28/10, sem mudanças desde então): `tsc`, `npm test`, build, fuzz `--all` (3 sementes ×
+  60) e `--ai` 12, `sim` 100, uiplay (mouse e toque), uiinteract, uioverlap, uireplay, onlinetest (mqtt e room),
+  tourtest (os dois), rankingtest (os dois), challengeshot, tutorialplay, laddershot, tableshot, menushot. Achados: o
+  `onlinetest` em room às vezes termina a partida antes de testar os três pedidos de desfazer (cobertura, não erro); o
+  `uiinteract` uma vez registrou "confirmar não jogou" numa carta com Hidden (Jogar/Esconder) — ver o fim da seção.
+- **Ban list** (`src/data/banlist.ts`): Rules Hub "Last updated: November 23, 2026" — entram Riven, Broken Blade;
+  Zhonya's Hourglass; Stellacorn Herder; Nocturne, Horrifying; Rhasa the Sunderer; Brynhir Thundersong; Dazzling
+  Aurora; Baited Hook; Emperor's Dais; Star Spring (15 cartas + 7 campos no total). O 2v2 (que também bane Master Yi,
+  Wuju Bladesman) não existe aqui. O starter da Jinx passa a ter 4 banidas no Padrão (Casual libera).
+- **Revisão de regras** (`docs/BRIEF-RULINGS-2026-12.md`): Core Rules do Radiance (09/10, vale desde 16/10) e FAQs
+  oficiais do Radiance (26/10) e do Vendetta (14/08) — nada novo de regra em novembro. Feita em 3 frentes paralelas,
+  com testes `tests/rulings-2026-12-{motor,radiance,vendetta}.test.ts` (98 testes; cada item do brief tem o seu, os que
+  já estavam certos ficam como prova). Correções: Show Off travado (Primordial Roar); "novas escolhas" refaz TODAS ou
+  nenhuma e o alvo repetido dispara de novo (`helpers.ts`, Mystic Reversal/Rebuttal); Equip/Weaponmaster com
+  equipamento que é unidade não fazem nada; Temporal Breach + Dragon Roost (o jogador escolhe uma exigência); Charm
+  paga o Gravity Field do oponente; Hunters' Circle conta no custo listado (Baron sem Baron Pit); Chronobreak (cada
+  dono ordena, o do turno primeiro); Transpositionist lê o Might depois da volta substituída; Gangplank, Naval +3 só
+  neste turno; Ahri, Confident com aura que passa de -0 para -2; Iron Revenant não bane a carta sendo jogada nem a
+  morta pelo custo adicional; Abandon respeita "não pode ser anulado" (Mel); Sand Soldier copiando Azir (cada cópia
+  com o próprio "uma vez por turno"); Ki Barrier + Lotus Trap (ordem das substituições na atribuição do dano); Hwei
+  (reflexivos na ordem do jogador); gatilhos de "você jogou" veem quem controla o spell (Ravenbloom + Rebuttal);
+  Astral Heron com a errata (overrides.json). Decisão em aberto mantida: Iron Revenant segue o texto impresso
+  (unidades ou gear) embora a resposta do FAQ diga "só unidades".
+- **Decks do meta** (tela inicial → "Decks do meta"; `src/ui/metascreen.ts`, tipos em `src/ui/metadecks.ts`): escolhe
+  a lenda e vê as listas do top 4 de torneios (ordem: depois da ban list / desde o Radiance), com colocação, jogador,
+  torneio, data, cartas por tipo, runas, campos e side; aviso de carta banida no Padrão; Salvar nos meus decks,
+  Salvar e jogar, Jogar (se já salvo), Copiar código, "ver no RiftMeta". Dados: **retrato** do RiftMeta
+  (https://riftmeta.northeurope.cloudapp.azure.com — API JSON aberta, sem CORS, então o navegador não lê direto):
+  `npm run metadecks` (`scripts/metadecks.mjs`) grava `src/data/metadecks.json` (~160 KB, pedaço à parte no site);
+  **rode antes de `npm run publicar`** para atualizar. Torneio repetido por várias fontes conta uma vez; listas
+  incompletas e repetidas ficam de fora; variantes/artes alternativas viram a carta base pelo nome.
+  `tests/metadecks.test.ts` confere que toda lista vira deck válido; `scripts/metashot.mjs` testa pela interface.
+  O RiftDecks proíbe raspagem (robots.txt) e o TopDeck exige chave fora do navegador: por isso o RiftMeta.
