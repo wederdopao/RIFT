@@ -11,7 +11,8 @@
     "fuzz": "tsx tests/fuzz.ts",
     "typecheck": "tsc -p .",
     "ai": "tsx tests/ai-bench.ts 10 random",
-    "ai:vs": "tsx tests/ai-vs.ts 96"
+    "ai:vs": "tsx tests/ai-vs.ts 96",
+    "metadecks": "node scripts/metadecks.mjs"
   },
   "keywords": [],
   "author": "",

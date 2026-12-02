@@ -25,6 +25,7 @@ import * as tut from './tutorial';
 import { ladderEndButtons, ladderEndNote, ladderRecord, type LadderMatch } from './ladder';
 import { ladderCodes, ladderHtml, onLadderClick, setLadderHooks } from './ladderscreen';
 import { initTour, knownGames, tourRecord, tourTagOf, type TourTag } from './tournamentsync';
+import { metaArtCodes, metaHtml, onMetaClick, setMetaHooks } from './metascreen';
 import { onTourClick, setHash, setTourHooks, showTour, tourArtCodes, tourHtml, type TourRoom } from './tournamentscreen';
 import type { DeckList, GameConfig } from '../engine/engine';
 import { chainTargets, liveCombat, locKey, matchDrop, moveCombat, moveTargets, type CombatPreview, type Drop } from './interact';
@@ -730,7 +731,7 @@ let flashOpt: string | null = null;
 let zoom: string | null = null;
 /** Tela fora da partida: mesa (configuração), decks, desafios, a escada contra a IA (src/ui/ladder.ts), o torneio
  *  entre amigos (src/ui/tournamentscreen.ts), o ranking ou o perfil (src/ui/profile.ts). */
-let page: 'setup' | 'decks' | 'challenges' | 'ladder' | 'tour' | 'ranking' | 'profile' = 'setup';
+let page: 'setup' | 'decks' | 'challenges' | 'ladder' | 'tour' | 'ranking' | 'profile' | 'meta' = 'setup';
 let logOpen = true;
 /** Unidades escolhidas para mover (clique direto na unidade pronta), válidas enquanto a decisão raiz não muda. */
 let moveSel: string[] = [];
@@ -3095,7 +3096,7 @@ function setupHtml(): string {
       <div class="modegroup" role="radiogroup" aria-label="Adversário">${MODES.map(
         (m) => `<button type="button" role="radio" class="mode${settings.opponent === m.id ? ' on' : ''}" data-act="mode" data-mode="${m.id}" aria-checked="${settings.opponent === m.id}"><b>${m.t}</b><span>${m.s}</span></button>`,
       ).join('')}</div>
-      <div class="modegroup aux">${tut.homeButton()}<button type="button" class="mode aux" data-act="decks"><b>Meus decks</b><span>Montar, importar e exportar</span></button><button type="button" class="mode aux" data-act="history"><b>Histórico</b><span>Partidas, replays e estatísticas</span></button><button type="button" class="mode aux" data-act="importopen"><b>Abrir replay</b><span>De um arquivo ou relatório</span></button><button type="button" class="mode aux" data-act="challenges"><b>Desafios</b><span>Vença neste turno</span></button><button type="button" class="mode aux ladder" data-act="ladder"><b>Escada</b><span>5 adversários seguidos contra a IA</span></button><button type="button" class="mode aux tour" data-act="tour"><b>Torneio</b><span>Chave ou pontos corridos entre amigos</span></button><button type="button" class="mode aux" data-act="ranking"><b>Ranking</b><span>${rating.rankStore().elo} pontos · amigos online</span></button><button type="button" class="mode aux" data-act="profile"><b>Perfil</b><span>Pontuação, vitórias e decks</span></button></div>
+      <div class="modegroup aux">${tut.homeButton()}<button type="button" class="mode aux" data-act="decks"><b>Meus decks</b><span>Montar, importar e exportar</span></button><button type="button" class="mode aux" data-act="history"><b>Histórico</b><span>Partidas, replays e estatísticas</span></button><button type="button" class="mode aux" data-act="importopen"><b>Abrir replay</b><span>De um arquivo ou relatório</span></button><button type="button" class="mode aux" data-act="challenges"><b>Desafios</b><span>Vença neste turno</span></button><button type="button" class="mode aux ladder" data-act="ladder"><b>Escada</b><span>5 adversários seguidos contra a IA</span></button><button type="button" class="mode aux tour" data-act="tour"><b>Torneio</b><span>Chave ou pontos corridos entre amigos</span></button><button type="button" class="mode aux" data-act="ranking"><b>Ranking</b><span>${rating.rankStore().elo} pontos · amigos online</span></button><button type="button" class="mode aux" data-act="profile"><b>Perfil</b><span>Pontuação, vitórias e decks</span></button><button type="button" class="mode aux meta" data-act="meta"><b>Decks do meta</b><span>Melhores listas de cada lenda</span></button></div>
     </nav>`;
   const summary = `${settings.opponent === 'ai' ? `Contra a IA (${AI_LEVELS.find((l) => l.id === settings.aiLevel)!.t})` : 'Passa-e-joga'} · ${settings.format === 'padrao' ? 'Padrão' : 'Casual'} · campos ${settings.bfMode === 'random' ? 'sorteados' : 'escolhidos'}`;
   return `<header class="topbar"><div class="brand">Riftbound <span>mesa</span></div><div class="turninfo"><button type="button" class="tb-acct" data-act="profile" title="Ver o perfil">${esc(acc.profile().name)} <span>${rating.rankStore().elo}</span></button></div>
@@ -3295,7 +3296,7 @@ function render() {
     for (const el of Array.from(document.querySelectorAll<HTMLElement>('.tt-mat .card[data-obj]')))
       before.set(el.dataset.obj!, { r: el.getBoundingClientRect(), bomb: el.classList.contains('bomb'), unit: el.classList.contains('unit'), art: el.querySelector<HTMLImageElement>('img.art')?.src || '' });
   recordIfOver(); // antes de desenhar: o quadro do fim já mostra o resultado gravado (escada: próximo degrau / vidas)
-  app.innerHTML = game ? gameHtml() : page === 'decks' ? deckbuilderHtml() : page === 'challenges' ? challengesHtml(acc.profile().name) : page === 'ladder' ? ladderHtml(ladderTopbar()) + modalHtml() : page === 'tour' ? tourHtml(ladderTopbar()) + modalHtml() : page === 'ranking' ? rankingHtml(ladderTopbar()) : page === 'profile' ? profileHtml(ladderTopbar()) : setupHtml() + modalHtml();
+  app.innerHTML = game ? gameHtml() : page === 'decks' ? deckbuilderHtml() : page === 'challenges' ? challengesHtml(acc.profile().name) : page === 'ladder' ? ladderHtml(ladderTopbar()) + modalHtml() : page === 'tour' ? tourHtml(ladderTopbar()) + modalHtml() : page === 'meta' ? metaHtml(ladderTopbar()) + modalHtml() : page === 'ranking' ? rankingHtml(ladderTopbar()) : page === 'profile' ? profileHtml(ladderTopbar()) : setupHtml() + modalHtml();
   if (focusId) {
     const el = document.getElementById(focusId) as HTMLInputElement | null;
     if (el && el !== document.activeElement) {
@@ -3341,6 +3342,8 @@ function render() {
         ? [...RUNE_CODES, ...ladderCodes()]
       : page === 'tour'
         ? tourArtCodes()
+      : page === 'meta'
+        ? metaArtCodes()
       : page === 'profile'
         ? profileCodes()
         : [
@@ -3423,6 +3426,7 @@ function onClick(ev: MouseEvent) {
   if (!game && page === 'decks' && onDbClick(t)) return;
   if (onLadderClick(t)) return;
   if (!game && page === 'tour' && onTourClick(t)) return;
+  if (!game && page === 'meta' && onMetaClick(t)) return;
   if (onProfileClick(t)) return;
   // clique fora do menu da carta fecha o menu (e segue valendo como clique normal)
   if (ctxMenu && !t.closest('.tt-ctx')) {
@@ -3829,6 +3833,13 @@ function onClick(ev: MouseEvent) {
       dbState.view = 'edit';
       dbState.deckId = act.dataset.deck!;
       dbState.sample = [];
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (a === 'meta') {
+      pickSeat = null;
+      page = 'meta';
       render();
       window.scrollTo(0, 0);
       return;
@@ -4651,6 +4662,31 @@ function enterTourRoom(r: TourRoom) {
   openRoom(r.role, r.room, { pub: false, name: r.name, tour: { tag: r.tag, deck: r.deck } });
   window.scrollTo(0, 0);
 }
+// decks do meta (src/ui/metascreen.ts): salvar, jogar ou abrir no editor uma lista de torneio
+setMetaHooks({
+  render: () => render(),
+  home: () => {
+    page = 'setup';
+    render();
+    window.scrollTo(0, 0);
+  },
+  play: (choice) => {
+    page = 'setup';
+    settings.decks[0] = choice;
+    if (settings.opponent === 'online' && !net) settings.opponent = 'ai';
+    save();
+    render();
+    window.scrollTo(0, 0);
+  },
+  edit: (id) => {
+    page = 'decks';
+    dbState.view = 'edit';
+    dbState.deckId = id;
+    dbState.sample = [];
+    render();
+    window.scrollTo(0, 0);
+  },
+});
 setTourHooks({
   render: () => render(),
   home: () => {
