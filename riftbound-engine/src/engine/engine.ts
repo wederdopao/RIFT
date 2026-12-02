@@ -312,6 +312,17 @@ export class Engine {
   payingFor?: { src: Obj; p: P };
   /** Novo (Radiance): local escolhido para a jogada em andamento (Hunters' Circle: desconto por local). */
   playingLoc?: Loc;
+  /**
+   * Novo (FAQ do Radiance, Restorationist + Iron Revenant; 356.1.a): carta sendo jogada enquanto os custos são pagos —
+   * já saiu da zona de onde é jogada (está pendente na pilha), então custos como "banir do descarte" não a veem.
+   */
+  playingObj?: Obj;
+  /**
+   * Novo (FAQ do Radiance, Atakhan + Mordekaiser; 357.1, 357.2): cartas que foram para o descarte pelos custos adicionais
+   * não padrão da jogada em andamento (matar como custo). Energia e Power são pagos antes desses custos, então elas ainda
+   * não estavam no descarte quando o Power é pago (Iron Revenant não pode bani-las para pagar).
+   */
+  playingCostTrash = new Set<string>();
   /** Novo: limpeza de combate em andamento (regra 428.5.c.2: mortes atribuídas ao dano de combate). */
   combatCleanup = false;
   chainOpenedByTrigger = false;
@@ -876,10 +887,16 @@ export class Engine {
       }
     m += this.script(o).mightMod?.(this, o) || 0;
     for (const src of this.auraSources())
-      for (const a of this.script(src).auras || []) if (a.might) m += a.might(this, src, o);
+      for (const a of this.script(src).auras || [])
+        if (a.might) {
+          const v = a.might(this, src, o);
+          if (v < 0 && this.auraRedExcl === src.controller) continue; // novo (Ahri, Confident): ver checkAuraReduce
+          m += v;
+        }
     // auras de Might negativo com mínimo (Leona, Zealot)
     for (const src of this.auraSources())
       for (const a of this.script(src).auras || []) {
+        if (this.auraRedExcl === src.controller) continue; // novo (Ahri, Confident): ver checkAuraReduce
         const r = a.mightFloor?.(this, src, o);
         if (r) {
           neg += r.might;
@@ -998,6 +1015,7 @@ export class Engine {
       delete o.data.flowBy;
       zone = 'banish';
     }
+    if (zone === 'trash' && this.playingObj && this.payingFor?.src === this.playingObj) this.playingCostTrash.add(o.id); // novo (ver playingCostTrash)
     const wasBoard = o.zone === 'board';
     const lastLoc = this.locOf(o);
     // novo: evento genérico de saída do tabuleiro (morrer, voltar à mão, banir, reciclar...); attached = o que estava
@@ -3908,6 +3926,7 @@ export class Engine {
         }
       });
       this.checkMighty(); // novo: "fica Mighty" (709)
+      this.checkAuraReduce(); // novo (FAQ do Radiance, Ahri, Confident): -[M] de efeito contínuo que passa a valer
       if (!changed) {
         this.lastResolvedId = undefined; // novo: a atribuição "item que resolveu antes da limpeza" vale só para esta limpeza
         return;
@@ -3957,6 +3976,45 @@ export class Engine {
     }
   }
 
+  /**
+   * Novo (patch notes das Core Rules do Radiance, Ahri, Confident): "reduzir o Might" = um objeto seu faz uma unidade
+   * receber efeito de -[M]. Efeito contínuo (aura: Leona, Zealot) conta quando a redução que os objetos de p aplicam
+   * passa de 0 para diferente de 0 — Discipline numa unidade atordoada de 1 [M] perto da Leona (-0 → -2) dispara; numa
+   * de 3 [M] que já tinha -2 da Leona, não. Emite 'mightReduce' com by = p (o -[M] de spell/habilidade já emite em
+   * giveMight). Só calcula quando algum gatilho espera 'mightReduce'; a 1ª observação de uma unidade não emite.
+   */
+  private auraRedExcl?: P;
+  private auraRed = new Map<string, number[]>();
+  checkAuraReduce() {
+    const listened = this.delayed.some((d) => d.on === 'mightReduce') || this.auraSources().some((src) => (this.script(src).triggers || []).some((t) => t.on === 'mightReduce' || (Array.isArray(t.on) && t.on.includes('mightReduce'))));
+    if (!listened) {
+      this.auraRed.clear();
+      return;
+    }
+    const us = this.units();
+    const reds = this.withAuraCache(() =>
+      us.map((u) => {
+        const m = this.might(u);
+        return ([0, 1] as P[]).map((p) => {
+          this.auraRedExcl = p;
+          try {
+            return Math.max(0, this.might(u) - m);
+          } finally {
+            this.auraRedExcl = undefined;
+          }
+        });
+      }),
+    );
+    const seen = new Map<string, number[]>();
+    for (const [i, u] of us.entries()) {
+      const key = `${u.id}:${u.zoneVersion}`;
+      const prev = this.auraRed.get(key);
+      seen.set(key, reds[i]);
+      if (!prev) continue;
+      for (const p of [0, 1] as P[]) if (reds[i][p] > 0 && prev[p] === 0) this.emit({ type: 'mightReduce', unit: u, amount: -reds[i][p], by: p, aura: true });
+    }
+    this.auraRed = seen;
+  }
   /** Algum gatilho (de carta, lenda, campo ou atrasado) espera o evento 'mighty'? */
   private mightyListened(): boolean {
     if (this.delayed.some((d) => d.on === 'mighty')) return true;
@@ -4369,6 +4427,8 @@ export class Engine {
   /** Lista de ações legais para p no momento: 'main' (estado neutro aberto), 'focus' (showdown) ou 'priority' (pilha). */
   actionOptions(p: P, timing: 'main' | 'focus' | 'priority'): Option[] {
     this.playingLoc = undefined;
+    this.playingObj = undefined; // novo (ver playingObj)
+    this.playingCostTrash.clear();
     return this.withAuraCache(() => this.actionOptionsRaw(p, timing));
   }
   private actionOptionsRaw(p: P, timing: 'main' | 'focus' | 'priority'): Option[] {
@@ -5204,6 +5264,8 @@ export class Engine {
       loc = locs[Number(ids[0])];
     }
     this.playingLoc = k === 'unit' || k === 'gear' ? loc : undefined;
+    this.playingObj = o; // novo (ver playingObj)
+    this.playingCostTrash.clear();
     const b0: CostBuild = { base: free ? NO_COST : this.baseCostFor(o, via), add: NO_COST, plain: [], post: [] };
     // novo (Vendetta): custo adicional do local escolhido (opcional: descontos de componente valem, 356.4.c)
     if (locAdd && !free) b0.add = yield* this.chooseCostVariant(p, `${this.name(o)}: qual desconto usar no custo adicional?`, this.addCostVariants(p, o, 'optional', locAdd), () => true);
@@ -5243,6 +5305,8 @@ export class Engine {
     yield* this.asPayForG(use, this.payG(p, cost, forSpell));
     this.notePaid(p, o); // novo (Vendetta): Aura.onPaid (descontos "uma vez por turno")
     this.playingLoc = undefined;
+    this.playingObj = undefined;
+    this.playingCostTrash.clear();
     // novo (UNL): 5. checar legalidade — local que só valia pelo Ambush precisa continuar valendo depois dos custos
     // (unidades de p lá, ou a permissão da carta); senão a jogada inteira é desfeita (822.3, 806.4.b, 813.4.b)
     if (k === 'unit' && c.data.ambushOnly && loc.t === 'bf' && !this.ambushBfs(p, o, c).includes(loc.i))
@@ -5372,6 +5436,8 @@ export class Engine {
     // novo (UNL): escolhas "enquanto você me joga" (355.1) também quando jogada por efeito / ignorando os custos
     if (sc.asPlayed && !(yield* sc.asPlayed(c))) return;
     this.playingLoc = loc; // novo (Vendetta): local da jogada também por efeito (Hunters' Circle)
+    this.playingObj = o; // novo (ver playingObj)
+    this.playingCostTrash.clear();
     const { cost: total, ready } = yield* this.asPayForG(use, this.chooseCosts(p, o, c, b0, false, !!opts.allFree));
     if (!opts.allFree && sc.mandatoryCost && !sc.mandatoryCost.canPay(this, o, p)) return this.say(`${this.name(o)}: ${sc.mandatoryCost.label}`, p);
     if (!this.asPayFor(use, () => this.canPay(p, total))) return this.say(`${this.pname(p)} não consegue pagar ${this.name(o)}.`, p);
@@ -5384,6 +5450,8 @@ export class Engine {
     yield* this.asPayForG(use, this.payG(p, total));
     this.notePaid(p, o); // novo (Vendetta): Aura.onPaid
     this.playingLoc = undefined;
+    this.playingObj = undefined;
+    this.playingCostTrash.clear();
     o.playedFrom = o.zone; // novo (revisão VEN): zona de onde a carta é jogada (Kennen, Heart of the Tempest)
     this.removeFromArrays(o);
     o.controller = p;
@@ -5716,6 +5784,8 @@ export class Engine {
     e.firstChannelDone = [...this.firstChannelDone] as [boolean, boolean];
     e.extraTurns = [...this.extraTurns];
     e.applyingReps = new Set(); // novo (370.2): estado só de uma substituição em andamento
+    e.auraRed = new Map(this.auraRed); // novo (Ahri, Confident: checkAuraReduce)
+    e.playingCostTrash = new Set(); // novo (ver playingCostTrash)
     e.log = [];
     e.chain = [];
     e.pending = [];

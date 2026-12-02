@@ -37,13 +37,21 @@ registerCard({
         g.banishObj(u);
         if (!u.token && u.zone === 'banish') back.push({ id: u.id, ver: u.zoneVersion, loc, owner: u.owner }); // ficha: deixou de existir
       }
-      // "(You choose the order.)": quem joga Chronobreak escolhe a ordem; "its owner plays that unit back to the same
-      // location or to their base": o dono escolhe entre o mesmo local e a base dele (356.1.b.1: custo base [0]).
+      // "its owner plays that unit back to the same location or to their base": o dono escolhe entre o mesmo local e a
+      // base dele (356.1.b.1: custo base [0]). Ordem (FAQ do Radiance, 26/10/2026; 303.2.a): cada dono ordena as
+      // próprias; as do jogador do turno vêm primeiro, depois as dos outros na ordem de turno; uma de cada vez.
+      const owners = [g.active, ...([0, 1] as P[]).filter((q) => q !== g.active)];
+      const nextIdx = () => {
+        const who = owners.find((q) => back.some((b) => b.owner === q))!;
+        const mineB = back.filter((b) => b.owner === who);
+        return { who, mineB };
+      };
       while (back.length) {
-        let k = 0;
-        if (back.length > 1) {
-          const [o] = yield* g.chooseObj(c.p, 'Chronobreak: qual unidade volta agora?', back.map((b) => g.objs[b.id]));
-          k = Math.max(0, back.findIndex((b) => b.id === o?.id));
+        const { who, mineB } = nextIdx();
+        let k = back.indexOf(mineB[0]);
+        if (mineB.length > 1) {
+          const [o] = yield* g.chooseObj(who, 'Chronobreak: qual unidade sua volta agora?', mineB.map((b) => g.objs[b.id]));
+          k = Math.max(k, back.findIndex((b) => b.id === o?.id));
         }
         const [b] = back.splice(k, 1);
         const o = g.objs[b.id];

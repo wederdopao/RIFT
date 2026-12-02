@@ -4,8 +4,10 @@ import { exhaustMe, disempowerMe, moveFriendlyUnit, chooseBf } from '../vendetta
 // RAD-143 Iron Revenant
 import { DOMAINS } from '../../engine/types';
 // "Spend this Power only to play units or gear": parte restrita do pool (adds.only).
+// A carta sendo jogada do descarte (Meticulous Restorationist) já não está lá ao pagar (FAQ do Radiance; 356.1.a); a
+// unidade morta pelo custo adicional (Atakhan) ainda não está lá: Power antes de custos não padrão (357.1, 357.2).
 const inTrash = (c: { g: any; p: 0 | 1 }) =>
-  c.g.pl[c.p].trash.map((id: string) => c.g.objs[id]).filter((o: any) => o && (c.g.kind(o) === 'unit' || c.g.kind(o) === 'gear'));
+  c.g.pl[c.p].trash.map((id: string) => c.g.objs[id]).filter((o: any) => o && o !== c.g.playingObj && !c.g.playingCostTrash.has(o.id) && (c.g.kind(o) === 'unit' || c.g.kind(o) === 'gear'));
 registerCard({
   code: 'RAD-143',
   activated: [
