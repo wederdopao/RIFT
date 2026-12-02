@@ -54,7 +54,8 @@ export class Scenario {
   /** Coloca uma carta (nova) numa zona. */
   put(p: P, code: string, where: 'hand' | Loc | 'trash' | 'deckTop', opts: { ready?: boolean } = {}): Obj {
     const e = this.e;
-    const o = e.newObj(code, p, 'setAside');
+    // fichas (TOK-*) postas direto na mesa são fichas de verdade (deixam de existir fora do tabuleiro etc.)
+    const o = e.newObj(code, p, 'setAside', code.startsWith('TOK-') && where !== 'hand' && where !== 'trash' && where !== 'deckTop');
     if (where === 'hand') e.toZone(o, 'hand');
     else if (where === 'trash') e.toZone(o, 'trash');
     else if (where === 'deckTop') e.toZone(o, 'mainDeck');

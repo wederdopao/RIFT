@@ -860,10 +860,12 @@ function* continueTurn(search: Search, r: Res, me: P, prof: Profile, until: numb
 }
 
 /**
- * O turno seguinte do oponente, jogado só com o que é público: a partir do fim do plano da IA (`path`), ele não joga
- * cartas da mão (escondidas) — só move as unidades que estão na base dele para um campo (cada campo é testado) ou fica
- * parado; combate, pontos de hold e gatilhos correm pelo motor. Devolve a pior mesa para a IA no fim do turno dele
- * (null se o caminho não se refaz). Pega o que a estimativa estática de ameaça erra: palavras-chave, gatilhos, empates.
+ * O turno seguinte do oponente: a partir do fim do plano da IA (`path`), ele move as unidades que estão na base dele
+ * para um campo (cada campo é testado) ou fica parado; com `plays` > 0, antes disso ele também pode jogar uma das
+ * `plays` cartas mais caras da mão — que, no Difícil, é a mão PROVÁVEL (guessOppCards: cartas tiradas da memória de
+ * meta da lenda dele, nunca as de verdade). Combate, pontos de hold e gatilhos correm pelo motor. Devolve a pior mesa
+ * para a IA no fim do turno dele (null se o caminho não se refaz). Pega o que a estimativa estática de ameaça erra:
+ * palavras-chave, gatilhos, empates.
  */
 function oppTurnValue(start: (path: Step[]) => Stepper | null, path: Step[], me: P, opts: EvalOpts, until: number, plays = 0): number | null {
   const o = opp(me);
