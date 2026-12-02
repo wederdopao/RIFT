@@ -16,7 +16,7 @@ registerCard({
       const s = c.targets[0][0];
       const item = s && g.chain.find((it) => it.cardId === s.id);
       if (!item) return;
-      item.playedBy ??= item.controller; // quem jogou continua sendo quem jogou ("quando você joga", 419.4.a)
+      item.playedBy ??= item.controller; // quem finalizou (registro); os gatilhos de "quando você joga" veem o controlador na resolução (FAQ oficial do Vendetta, Ravenbloom Student)
       item.controller = c.p;
       item.ctx.p = c.p;
       s.controller = c.p;

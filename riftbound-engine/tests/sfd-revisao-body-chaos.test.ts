@@ -125,7 +125,10 @@ function hideAt(s: Scenario, p: P, code: string, i: number): Obj {
   return o;
 }
 
-test('Black Market Broker: spell escondido roubado por Mystic Reversal ainda foi jogado por quem o jogou (FAQ #8801, #8138)', () => {
+// mudou (dez/2026): o FAQ oficial do Vendetta (Ravenbloom Student + Rebuttal + Stupefy) diz que os gatilhos de "quando
+// você joga" veem quem controla o spell quando ele resolve (419.4.a) — vale sobre o FAQ riftjudge #8801/#8138: o Broker
+// de A não dispara pelo spell que B passou a controlar.
+test('Black Market Broker: spell escondido roubado por Mystic Reversal resolve sob o controle de B — o Broker de A não dispara', () => {
   const s = new Scenario();
   s.put(0, 'SFD-121', base(0)); // Broker de A
   const u = s.put(0, 'OGN-175', BF0);
@@ -141,7 +144,7 @@ test('Black Market Broker: spell escondido roubado por Mystic Reversal ainda foi
   for (let i = 0; i < 4 && /novo|refazer|destino/.test(s.d.prompt); i++) s.pick('Não');
   s.passAll();
   const gold = s.e.gearOf(0).filter((g) => g.code === 'TOK-GOLD');
-  assert.equal(gold.length, 1, 'A jogou o spell escondido: o Broker dele dá o Gold\n' + s.log(20));
+  assert.equal(gold.length, 0, 'B controla o spell que resolveu: o Broker de A não dá o Gold\n' + s.log(20));
 });
 
 void BF1;

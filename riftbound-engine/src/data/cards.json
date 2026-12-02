@@ -1004,7 +1004,7 @@
 "Mount Targon",
 "Bird"
 ],
-"text": "When you play your first card each turn, if I'm at a battlefield, your next card costs [2][Rune][Rune] less.",
+"text": "When you play your first card each turn, if I'm at a battlefield, the next card you play this turn costs [2][Rune][Rune] less.",
 "effectText": "",
 "errata": true
 },

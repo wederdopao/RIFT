@@ -4,8 +4,8 @@ import { registerCard, type AbilityDef, type Ctx } from '../../engine/script';
 // * Spell: compre 1  * Gear: prepare até 2 runas  * Unidade: eu ganho +3 de Might neste turno.
 // "Do the following based on the discarded card's type" é gatilho reflexivo (387.1.b): para cada tipo que a carta
 // descartada tem, o efeito correspondente vai para a pilha depois do descarte; carta com vários tipos (Patched Porobot,
-// "Unit Gear") põe um reflexivo por tipo (FAQ oficial do Vendetta, Hwei; RiftJudge #11695). Mudou (microdetalhes UNL):
-// eles são criados em ordem (388.2, a impressa) e vão para a pilha nessa ordem (337.1.b), sem escolha do jogador.
+// "Unit Gear") põe um reflexivo por tipo (FAQ oficial do Vendetta, Hwei; RiftJudge #11695). O FAQ oficial do Vendetta
+// diz que eles vão para a pilha na ordem que o controlador escolher (dez/2026: grupo de reflexivos, ver abaixo).
 // - "Prepare até 2 runas": as runas são alvos (355.10, 355.13: até 2, inclusive nenhuma), escolhidas ao finalizar o
 //   reflexivo (355.5.b); qualquer runa no tabuleiro, de qualquer jogador e pronta ou não (o texto não restringe).
 // - "Me" é conferido na resolução (359.3.f.2): se eu saí do tabuleiro, o +3 é ignorado.
@@ -28,8 +28,10 @@ const MIGHT: AbilityDef = {
     if (c.self.zone === 'board') c.g.giveMight(c.self, 3);
   },
 };
-function reflexive(c: Ctx, a: AbilityDef) {
-  c.g.pending.push({ controller: c.p, sourceId: c.self.id, ability: a, ev: c.ev ?? { type: 'move' }, label: a.label, reflexive: true });
+// FAQ oficial do Vendetta (Hwei): Patched Porobot descartado põe dois reflexivos na pilha "na ordem que você escolher" —
+// os reflexivos de uma mesma carta descartada formam um grupo (Pending.reflexiveGroup) e o controlador ordena.
+function reflexive(c: Ctx, a: AbilityDef, group: number) {
+  c.g.pending.push({ controller: c.p, sourceId: c.self.id, ability: a, ev: c.ev ?? { type: 'move' }, label: a.label, reflexive: true, reflexiveGroup: group });
 }
 registerCard({
   code: 'UNL-080',
@@ -44,9 +46,10 @@ registerCard({
         const [d] = yield* g.discard(c.p, 1, 'Hwei: descarte 1');
         if (!d) return;
         const t = g.data(d).type.toLowerCase();
-        if (t.includes('spell')) reflexive(c, DRAW);
-        if (t.includes('gear')) reflexive(c, READY);
-        if (t.includes('unit')) reflexive(c, MIGHT);
+        const grp = g.turn * 100000 + g.log.length; // identifica este grupo (determinístico)
+        if (t.includes('spell')) reflexive(c, DRAW, grp);
+        if (t.includes('gear')) reflexive(c, READY, grp);
+        if (t.includes('unit')) reflexive(c, MIGHT, grp);
       },
     },
   ],
