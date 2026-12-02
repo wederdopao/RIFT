@@ -153,7 +153,8 @@ test('Elnuk Herd (errata): pode dar +3 a si mesma quando é a única unidade ali
   assert.equal(s.e.might(elnuk), 8, s.log());
 });
 
-test('Primordial Roar: o Might da unidade mostrada é lido na resolução (atual; nulo se saiu)', () => {
+// Atualizado pelos rulings de 12/2026 (patch notes do Radiance, 832.1.d.1): o Might mostrado fica travado no Show Off.
+test('Primordial Roar: o Might da unidade mostrada fica travado no Show Off (nem +Might depois nem sair do tabuleiro mudam)', () => {
   const s = new Scenario();
   const ally = s.put(0, 'RAD-054', base(0)); // 3 de Might
   const foe = s.put(1, 'RAD-077', BF1); // Wrath of the Freljord, 7 de Might
@@ -163,10 +164,10 @@ test('Primordial Roar: o Might da unidade mostrada é lido na resolução (atual
   const info = { code: ally.code, might: 3, energy: 3, power: 0, fromHand: false, id: ally.id, ver: ally.zoneVersion };
   s.e.giveMight(ally, 2); // +2 em resposta
   run(sp.resolve(s.e.ctx(roar, 0, { targets: [[foe]], data: { showOff: info } })));
-  assert.equal(foe.damage, 5, 'Might atual (5), não o da jogada (3)');
+  assert.equal(foe.damage, 3, 'o Might do Show Off (3), não o atual (5)');
   s.e.toZone(ally, 'trash');
   run(sp.resolve(s.e.ctx(roar, 0, { targets: [[foe]], data: { showOff: info } })));
-  assert.equal(foe.damage, 5, 'unidade mostrada saiu: sem dano');
+  assert.equal(foe.damage, 6, 'unidade mostrada saiu: o dano continua (3)');
 });
 
 test('Cataclysm: campo escolhido deixou de ser inimigo ocupado na resolução — a unidade não se move', () => {

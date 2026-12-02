@@ -723,7 +723,9 @@ export class Engine {
    * (padrão: fase principal do próprio turno, estado neutro aberto; 818.1.c.5 permite outro).
    */
   canEquip(p: P, gear: Obj, timing: 'main' | 'focus' | 'priority'): boolean {
-    if (gear.zone !== 'board' || gear.controller !== p || gear.attachedTo || !this.isGear(gear) || this.isUnit(gear) || !this.hasEquip(gear)) return false;
+    // rulings 12/2026 (patch notes do Radiance, Lady of Clockwork; 718.6): um equipamento que é unidade ainda pode ativar o
+    // Equip (o custo é pago), mas a resolução não anexa nada (unidades não podem ser anexadas; ver attach)
+    if (gear.zone !== 'board' || gear.controller !== p || gear.attachedTo || !this.isGear(gear) || !this.hasEquip(gear)) return false;
     const t = this.baseScript(gear).equipTiming;
     if (timing === 'main' && p !== this.active) return false;
     if (timing === 'focus' && !t) return false;
@@ -4964,6 +4966,8 @@ export class Engine {
       },
       resolve: function* (c) {
         const u = c.targets[0][0];
+        // rulings 12/2026: equipamento que virou unidade não se anexa (143.5, 718.6): a habilidade resolve sem efeito
+        if (u && gear.zone === 'board' && c.g.isUnit(gear)) return c.g.say(`${c.g.name(gear)} é uma unidade: unidades não podem ser anexadas, o Equip não faz nada.`, c.p);
         if (u && gear.zone === 'board') c.g.attach(gear, u, c.p, { viaEquip: true });
       },
     };
@@ -5351,6 +5355,21 @@ export class Engine {
     // local exigido pelo efeito proibido (Mageseeker Warden): a jogada é impossível e é ignorada (regra 358.3.a)
     if (k === 'unit' && locHint && !this.playLocOk(p, o, locHint)) return this.say(`${this.pname(p)} não pode jogar ${this.name(o)} em ${this.locName(locHint)}.`, p);
     let loc: Loc = locHint && this.playLocOk(p, o, locHint) ? locHint : { t: 'base', p };
+    // rulings 12/2026 (FAQ do Vendetta, Temporal Breach + Dragon Roost + Elder Dragon; 054.2): o efeito exige um local e o
+    // custo adicional de local (Dragon Roost: "if they do, they play it to this battlefield") exige outro — duas exigências
+    // positivas contraditórias: o jogador escolhe qual cumprir (restrições continuam valendo: paidLocations confere playLocOk)
+    if (k === 'unit' && locHint && !opts.allFree) {
+      const paidH = this.paidLocations(p, o, 'effect', 'effect', [loc]).filter((x) => this.asPayFor('unit', () => this.canPay(p, this.cheapestCost(p, o, { ...b0, add: x.cost }))));
+      if (paidH.length) {
+        const opts2 = [loc, ...paidH.map((x) => x.loc)];
+        const ids = yield* this.ask(p, 'choose', `Jogar ${this.name(o)} onde?`, opts2.map((l, i) => ({ id: String(i), label: i === 0 ? this.locName(l) : `${this.locName(l)} (custo adicional ${this.costText(paidH[i - 1].cost)})`, obj: l.t === 'bf' ? this.bfs[l.i].objId : undefined })), 1, 1, false, 'location');
+        const li = Number(ids[0]);
+        if (li > 0) {
+          loc = opts2[li];
+          b0.add = this.addCost(b0.add, paidH[li - 1].cost);
+        }
+      }
+    }
     if (k === 'unit' && !locHint) {
       const extra = [...(this.script(o).extraPlayBfs?.(this, o, p) || []), ...this.auraPlayBfs(p, o)]; // locais extras da carta (Deadbloom Predator, FAQ riftjudge #5654); novo (UNL body): de outra carta (Arachnoid Horror)
       // novo (revisão UNL body): o Ambush é permissão de local (822.1.c) e vale também jogada por efeito sem local fixo
@@ -5798,6 +5817,9 @@ const WEAPONMASTER: AbilityDef = {
     const u = c.self;
     if (!eq || eq.zone !== 'board' || u.zone !== 'board' || !g.isUnit(u)) return;
     if (eq.attachedTo === u.id) return; // já está nesta unidade: anexar não faria nada (434.1.g)
+    // rulings 12/2026 (patch notes do Radiance, Lady of Clockwork): equipamento que é unidade não pode ser anexado — o
+    // gatilho do Weaponmaster não faz nada (nem paga o Equip)
+    if (g.isUnit(eq)) return g.say(`Weaponmaster: ${g.name(eq)} é uma unidade (unidades não podem ser anexadas); nada acontece.`, c.p);
     if (!g.hasEquip(eq)) return g.say(`${g.name(eq)} não tem custo de Equip: o Weaponmaster não consegue anexá-lo.`, c.p);
     const cost = g.weaponmasterCost(eq, u, c.p);
     // pagar pelo Weaponmaster não ativa o Equip (821.1.c.6): não é "usar habilidade de gear", então recursos "só para

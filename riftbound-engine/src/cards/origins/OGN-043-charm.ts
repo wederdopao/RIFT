@@ -37,7 +37,9 @@ registerCard({
       if (!u || !to) return;
       // destino de base: a base do controlador atual (a unidade só pode estar na base de quem a controla)
       const dest: Loc = to.t === 'base' ? { t: 'base', p: u.controller } : to;
-      c.g.moveUnits([u], dest, c.p);
+      // rulings 12/2026 (FAQ do Radiance, Charm + Gravity Field; 412.2): quem move é você (quem resolve o Charm): um custo
+      // aplicado ao movimento (Gravity Field do seu oponente) é seu, e você escolhe pagar; sem pagar, não move (204.4.c)
+      yield* c.g.moveUnitsG([u], dest, c.p);
     },
   },
 });

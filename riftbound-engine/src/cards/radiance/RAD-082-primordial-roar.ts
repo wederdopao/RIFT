@@ -13,14 +13,11 @@ registerCard({
       const u = c.targets[0][0];
       const info = showedOff(c);
       if (!u || u.zone !== 'board' || !info) return;
-      // "that unit's Might" é lido na resolução: unidade aliada apontada = Might atual; se ela saiu do tabuleiro, a
-      // informação é nula e não há dano (359.3.e.12). Revelada da mão: o Might da carta revelada.
-      let m: number | null = info.might;
-      if (!info.fromHand && info.id) {
-        const o = c.g.objs[info.id];
-        m = o && o.zone === 'board' && o.zoneVersion === info.ver ? c.g.might(o) : null;
-      }
-      if (m !== null && m > 0) c.g.dealDamage(u, m, c.self);
+      // Patch notes das Core Rules do Radiance (832.1.d.1): o que foi mostrado fica travado no momento do Show Off —
+      // o Might anotado vale mesmo que a unidade volte para a mão (Star-Crossed) ou seja descartada (Lunar Boon), e
+      // mudanças de Might depois não mudam o dano.
+      const m = info.might;
+      if (m > 0) c.g.dealDamage(u, m, c.self);
     },
   },
 });
