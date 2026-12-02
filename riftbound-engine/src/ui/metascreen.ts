@@ -7,7 +7,7 @@ import { cardData, hasCard, kindOf } from '../engine/db';
 import { checkDeck } from '../engine/deckcheck';
 import { artUrl } from './art';
 import { coverArt, domIcons } from './deckbuilder';
-import { esc } from './text';
+import { DOMAIN_PT, esc } from './text';
 import type { Domain } from '../engine/types';
 import { toDeckList, type MetaDeck, type MetaLegend, type MetaSnapshot } from './metadecks';
 export { toDeckList };
@@ -181,7 +181,7 @@ export function metaHtml(topbar: string): string {
   const doms = L ? (cardData(L.code).domains as Domain[]) : [];
   const legendBox = L
     ? `<section class="mz meta-detail" aria-label="Listas de ${esc(L.name)}">
-        <div class="meta-lhead">${coverArt(L.code, L.decks[0]?.deck.champion ?? null)}<div><span class="tour-kicker">${domIcons(doms)} ${doms.join(' · ')}</span><h2>${esc(L.name)}</h2>
+        <div class="meta-lhead">${coverArt(L.code, L.decks[0]?.deck.champion ?? null)}<div><span class="tour-kicker">${domIcons(doms)} ${doms.map((d) => DOMAIN_PT[d] ?? d).join(' · ')}</span><h2>${esc(L.name)}</h2>
           <p class="muted small">${L.topPost}× no top 4 e ${L.winsPost} ${L.winsPost === 1 ? 'vitória' : 'vitórias'} depois da ban list de ${banDate()} · ${L.top}× no top 4 e ${L.wins} ${L.wins === 1 ? 'vitória' : 'vitórias'} desde o Radiance</p>
           <button type="button" data-act="metaback">Outras lendas</button></div></div>
         ${deckHtml(L)}

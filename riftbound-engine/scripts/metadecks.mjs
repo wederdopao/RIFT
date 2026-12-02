@@ -69,7 +69,8 @@ const seen = new Map();
 for (const ev of events) {
   if (ev.format !== 'Constructed' || ev.start_at.slice(0, 10) < FROM || !ev.top?.length) continue;
   const first = ev.top.find((t) => t.rank === 1) || ev.top[0];
-  const key = `${ev.start_at.slice(0, 10)}|${ev.players}|${(first.player || '').toLowerCase()}|${first.legend?.name}`;
+  // fontes diferentes contam os jogadores de jeitos diferentes (515 × 513): a data e o campeão do torneio bastam
+  const key = `${ev.start_at.slice(0, 10)}|${(first.player || '').trim().toLowerCase()}|${first.legend?.name}`;
   const prev = seen.get(key);
   if (!prev || ev.top.filter((t) => t.has_deck).length > prev.top.filter((t) => t.has_deck).length) seen.set(key, ev);
 }
@@ -103,11 +104,11 @@ let fetched = 0;
 let skipped = 0;
 const out = [];
 for (const L of [...legends.values()].sort((a, b) => b.topPost - a.topPost || b.top - a.top)) {
-  const picked = L.cands
-    .sort((a, b) => Number(b.post) - Number(a.post) || a.rank - b.rank || b.players - a.players || (a.date < b.date ? 1 : -1))
-    .slice(0, MAX_DECKS);
+  const picked = L.cands.sort((a, b) => Number(b.post) - Number(a.post) || a.rank - b.rank || b.players - a.players || (a.date < b.date ? 1 : -1));
   const decks = [];
+  const sigs = new Set();
   for (const c of picked) {
+    if (decks.length >= MAX_DECKS) break;
     const d = await get(`/api/decks/public/${c.id}`);
     fetched++;
     await sleep(250);
@@ -130,6 +131,10 @@ for (const L of [...legends.values()].sort((a, b) => b.topPost - a.topPost || b.
       continue;
     }
     const pairs = (o) => Object.entries(o).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    // a mesma lista do mesmo jogador (torneio repetido por outra fonte, ou a lista repetida em dois torneios): uma só
+    const sig = `${c.player.trim().toLowerCase()}|${JSON.stringify([list.champion, pairs(list.main), pairs(list.runes), [...list.battlefields].sort()])}`;
+    if (sigs.has(sig)) continue;
+    sigs.add(sig);
     decks.push({
       id: c.id,
       player: c.player,
