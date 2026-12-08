@@ -16,7 +16,7 @@ const here = (c: Ctx, o: Obj) => {
 };
 const FURY: AbilityDef = {
   label: 'Fury: 2 de dano numa unidade inimiga aqui e 1 nas outras inimigas aqui',
-  targets: [{ prompt: 'Twisted Fate (Fury): 2 de dano em qual unidade inimiga aqui?', filter: (c, o) => o.controller !== c.p && here(c, o) }],
+  targets: [{ prompt: 'Twisted Fate (Fury): 2 de dano em qual unidade inimiga aqui?', filter: (c, o) => c.g.isEnemy(o, c.p) && here(c, o) }],
   // se o alvo ficar ilegal, a instrução de 1 nas outras inimigas aqui ainda vale (359.3.e.5)
   alwaysResolve: true,
   resolve: function* (c) {
@@ -24,7 +24,7 @@ const FURY: AbilityDef = {
     const t = c.targets[0][0];
     const chosen = c.item?.targetIds[0]?.[0];
     const i = g.bfIndex(c.self);
-    const others = i >= 0 ? g.unitsAtBf(i).filter((u) => u.controller !== c.p && u.id !== chosen) : [];
+    const others = i >= 0 ? g.unitsAtBf(i).filter((u) => g.isEnemy(u, c.p) && u.id !== chosen) : [];
     if (t) g.dealDamage(t, 2, c.self);
     for (const u of others) g.dealDamage(u, 1, c.self);
   },
@@ -37,7 +37,7 @@ const MIND: AbilityDef = {
 };
 const ORDER: AbilityDef = {
   label: 'Order: atordoar uma unidade inimiga',
-  targets: [{ prompt: 'Twisted Fate (Order): atordoar qual unidade inimiga?', filter: (c, o) => o.controller !== c.p }],
+  targets: [{ prompt: 'Twisted Fate (Order): atordoar qual unidade inimiga?', filter: (c, o) => c.g.isEnemy(o, c.p) }],
   resolve: function* (c) {
     const t = c.targets[0][0];
     if (t) c.g.stun(t, c.p);

@@ -14,13 +14,13 @@ registerCard({
       {
         prompt: 'Crescent Strike: escolha um campo de batalha',
         kind: 'battlefield',
-        bfFilter: (c, i) => c.g.unitsAtBf(i).some((u) => u.controller !== c.p),
+        bfFilter: (c, i) => c.g.unitsAtBf(i).some((u) => c.g.isEnemy(u, c.p)),
       },
       {
         prompt: 'Crescent Strike: 4 de dano em qual unidade inimiga nesse campo?',
         filter: (c, o) => {
           const bf = c.targets[0]?.[0];
-          return o.controller !== c.p && !!bf && c.g.bfIndex(o) === c.g.bfOf(bf);
+          return c.g.isEnemy(o, c.p) && !!bf && c.g.bfIndex(o) === c.g.bfOf(bf);
         },
       },
     ],
@@ -30,7 +30,7 @@ registerCard({
       if (!bf) return;
       const i = g.bfOf(bf);
       const main = c.targets[1][0];
-      const others = g.unitsAtBf(i).filter((u) => u.controller !== c.p && u !== main);
+      const others = g.unitsAtBf(i).filter((u) => g.isEnemy(u, c.p) && u !== main);
       if (main) g.dealDamage(main, 4, c.self);
       for (const u of others) g.dealDamage(u, 1, c.self);
     },

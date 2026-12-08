@@ -10,7 +10,7 @@ registerCard({
     {
       on: ['conquer', 'hold'],
       label: 'Oponente pontuou: comprar 1',
-      cond: (c, ev) => ev.player !== undefined && ev.player !== c.p && !ev.aliasOf,
+      cond: (c, ev) => ev.player !== undefined && c.g.isOpp(ev.player, c.p) && !ev.aliasOf,
       resolve: function* (c) {
         yield* c.g.draw(c.p, 1);
       },

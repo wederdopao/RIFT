@@ -6,7 +6,7 @@ registerCard({
   onPlay: [
     {
       label: 'Matar uma unidade inimiga',
-      targets: [{ prompt: 'Harnessed Dragon: matar qual unidade inimiga?', filter: (c, o) => o.controller !== c.p }],
+      targets: [{ prompt: 'Harnessed Dragon: matar qual unidade inimiga?', filter: (c, o) => c.g.isEnemy(o, c.p) }],
       resolve: function* (c) {
         const u = c.targets[0][0];
         if (u) yield* c.g.killG(u);

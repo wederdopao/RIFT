@@ -5,7 +5,7 @@ import { E, chooseTokenLoc } from '../helpers';
 // - Sem [Reaction]: só no seu turno, fora de showdown e com a pilha vazia. O desconto conta as suas unidades com
 //   Temporary ao ativar (custo da habilidade; nunca abaixo de 0).
 // - Ficha sem local especificado: a sua base ou um campo que você controla, à sua escolha (185.2.a, 355.2.a).
-const temporaries = (c: Ctx) => c.g.units().filter((u) => u.controller === c.p && c.g.activeKw(u).temporary).length;
+const temporaries = (c: Ctx) => c.g.units().filter((u) => c.g.isFriendly(u, c.p) && c.g.activeKw(u).temporary).length;
 registerCard({
   code: 'UNL-189',
   activated: [

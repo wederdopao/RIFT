@@ -9,9 +9,9 @@ registerCard({
       label: 'Preparar outro Mech aliado',
       targets: [
         {
-          prompt: 'Bubble Bot: preparar qual outro Mech seu?',
+          prompt: 'Bubble Bot: preparar qual outro Mech aliado?',
           kind: 'permanent',
-          filter: (c, o) => o.controller === c.p && o.id !== c.self.id && c.g.hasTag(o, 'Mech'),
+          filter: (c, o) => c.g.isFriendly(o, c.p) && o.id !== c.self.id && c.g.hasTag(o, 'Mech'),
         },
       ],
       resolve: function* (c) {

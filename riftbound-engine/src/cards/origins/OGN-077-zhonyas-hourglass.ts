@@ -12,7 +12,7 @@ registerCard({
   deathReplacements: [
     {
       label: 'destruir o Zhonya no lugar (a unidade volta curada e exausta para a base)',
-      applies: (g, self, dying) => self.zone === 'board' && g.isUnit(dying) && dying.zone === 'board' && dying.controller === self.controller,
+      applies: (g, self, dying) => self.zone === 'board' && g.isUnit(dying) && dying.zone === 'board' && g.isFriendly(dying, self.controller),
       apply: function* (g, self, dying) {
         g.say(`${g.name(self)} salva ${g.name(dying)}.`);
         if (self.zone === 'board') yield* g.killG(self, 'é destruída no lugar');

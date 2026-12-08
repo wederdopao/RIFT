@@ -13,7 +13,7 @@ registerCard({
       on: 'die',
       label: 'Exaurir para comprar 1 e devolver uma carta ao deck',
       optional: 'Exaurir o Altar of Memories para comprar 1 e pôr uma carta da mão no topo ou no fundo do deck?',
-      cond: (c, ev) => !!ev.obj && c.g.isUnit(ev.obj) && ev.controller === c.p && !c.self.exhausted,
+      cond: (c, ev) => !!ev.obj && c.g.isUnit(ev.obj) && !c.g.isOpp(ev.controller, c.p) && !c.self.exhausted,
       extraCost: function* (c) {
         if (c.self.zone !== 'board' || c.self.exhausted) return false;
         c.g.exhaust(c.self);

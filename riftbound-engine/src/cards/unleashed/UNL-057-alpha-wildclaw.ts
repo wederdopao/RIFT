@@ -9,7 +9,7 @@ registerCard({
   auras: [
     {
       cantBeChosen: (g, src, t, by) =>
-        by !== src.controller &&
+        g.isOpp(by, src.controller) &&
         g.isUnit(t) &&
         t.zone === 'board' &&
         t.id !== src.id &&

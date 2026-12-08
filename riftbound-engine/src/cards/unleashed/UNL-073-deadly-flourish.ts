@@ -8,7 +8,7 @@ registerCard({
   code: 'UNL-073',
   spell: {
     label: 'Deadly Flourish',
-    targets: [{ prompt: 'Deadly Flourish: 3 de dano em qual unidade inimiga?', filter: (c, o) => o.controller !== c.p }],
+    targets: [{ prompt: 'Deadly Flourish: 3 de dano em qual unidade inimiga?', filter: (c, o) => c.g.isEnemy(o, c.p) }],
     resolve: function* (c) {
       const g = c.g;
       const u = c.targets[0][0];

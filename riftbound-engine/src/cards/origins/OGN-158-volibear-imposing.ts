@@ -15,7 +15,7 @@ registerCard({
         const mine = c.g.bfIndex(c.self);
         if (mine < 0 || ev.to?.t !== 'bf' || ev.to.i === mine) return false;
         // um disparo por movimento: só no evento da primeira unidade inimiga do lote
-        const first = (ev.units || [ev.unit]).find((u: any) => u.controller !== c.p);
+        const first = (ev.units || [ev.unit]).find((u: any) => c.g.isEnemy(u, c.p));
         return !!first && first.id === ev.unit?.id;
       },
       resolve: function* (c) {

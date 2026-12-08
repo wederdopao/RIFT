@@ -13,10 +13,10 @@ registerCard({
   spell: {
     label: 'Deathgrip',
     targets: [
-      { prompt: 'Deathgrip: matar qual unidade aliada?', filter: (c, o) => o.controller === c.p },
+      { prompt: 'Deathgrip: matar qual unidade aliada?', filter: (c, o) => c.g.isFriendly(o, c.p) },
       {
         prompt: 'Deathgrip: qual outra unidade aliada recebe o Might?',
-        filter: (c, o) => o.controller === c.p && !(c.targets[0] || []).some((x) => x.id === o.id),
+        filter: (c, o) => c.g.isFriendly(o, c.p) && !(c.targets[0] || []).some((x) => x.id === o.id),
       },
     ],
     alwaysResolve: true,

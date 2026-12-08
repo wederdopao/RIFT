@@ -27,7 +27,7 @@ registerCard({
         const rec = d[keyOf(c)];
         const used: string[] = rec?.stamp === stamp ? rec.used : [];
         const runes = g.board().filter((o) => g.kind(o) === 'rune').length;
-        const friends = g.units().some((u) => u.controller === c.p);
+        const friends = g.units().some((u) => g.isFriendly(u, c.p));
         // modos com alvos possíveis (regra 355.8)
         const opts = MODES.filter((m) => !used.includes(m.id) && (m.id !== 'ready' || runes >= 2) && (m.id !== 'buff' || friends));
         if (!opts.length) return false;
@@ -40,7 +40,7 @@ registerCard({
         c.data.mode === 'ready'
           ? [{ prompt: 'Aphelios: preparar quais 2 runas?', kind: 'rune', min: 2, max: 2 }]
           : c.data.mode === 'buff'
-            ? [{ prompt: 'Aphelios: dar um Buff a qual unidade sua?', filter: (cc, o) => o.controller === cc.p }]
+            ? [{ prompt: 'Aphelios: dar um Buff a qual unidade aliada?', filter: (cc, o) => cc.g.isFriendly(o, cc.p) }]
             : [],
       resolve: function* (c) {
         const g = c.g;

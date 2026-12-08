@@ -12,7 +12,7 @@ registerCard({
     targets: [
       {
         prompt: "Shadow's Call: dar Temporary a qual unidade sua (sem Temporary)?",
-        filter: (c, o) => o.controller === c.p && !c.g.kw(o).temporary,
+        filter: (c, o) => c.g.isFriendly(o, c.p) && !c.g.kw(o).temporary,
       },
     ],
     alwaysResolve: true,

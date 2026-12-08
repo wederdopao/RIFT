@@ -21,9 +21,8 @@ registerCard({
       resolve: function* (c) {
         const g = c.g;
         if (g.winner !== null) return;
-        g.winner = c.p;
-        g.winReason = 'Gutter Palace';
-        g.say(`🏆 ${g.pname(c.p)} tem 4 cartas na mão e 4 unidades em campos: Gutter Palace vence a partida!`, c.p);
+        g.say(`${g.pname(c.p)} tem 4 cartas na mão e 4 unidades em campos: Gutter Palace vence a partida!`, c.p);
+        g.declareWinner(c.p, 'Gutter Palace'); // 2v2: o time vence (491.6.a.3)
       },
     },
   ],

@@ -27,7 +27,7 @@ registerCard({
       cond: (c, ev) =>
         ev.player === c.p &&
         (ev.units || []).includes(c.self.id) &&
-        c.g.units().some((u) => u.controller === c.p && u.id !== c.self.id) &&
+        c.g.units().some((u) => c.g.isFriendly(u, c.p) && u.id !== c.self.id) &&
         c.g.pl[c.p].trash.some((id) => isMech(c.g, c.g.objs[id])),
       targets: [
         {
@@ -38,9 +38,9 @@ registerCard({
       ],
       extraCost: function* (c) {
         const g = c.g;
-        const us = g.units().filter((u) => u.controller === c.p && u.id !== c.self.id);
+        const us = g.units().filter((u) => g.isFriendly(u, c.p) && u.id !== c.self.id); // 2v2: inclui as do companheiro
         if (!us.length) return false;
-        const [u] = yield* g.chooseObj(c.p, 'Rumble: reciclar qual outra unidade sua?', us);
+        const [u] = yield* g.chooseObj(c.p, 'Rumble: reciclar qual outra unidade aliada?', us);
         c.data.might = Math.max(0, g.might(u));
         g.say(`${g.pname(c.p)} recicla ${g.name(u)} (Might ${g.might(u)}).`, c.p);
         g.recycleCard(u, { by: c.p });

@@ -9,11 +9,11 @@ import type { Loc } from '../../engine/types';
 //   processada se continuar ativa (721.2: instrução inativa não é processada; 824.1.d). Pode ser a mesma unidade.
 const MOVE: TargetSpec = {
   prompt: 'Skyward Strike: mover qual unidade inimiga?',
-  filter: (c, o) => o.controller !== c.p && moveDestinations(c, o).length > 0,
+  filter: (c, o) => c.g.isEnemy(o, c.p) && moveDestinations(c, o).length > 0,
 };
 const STUN: TargetSpec = {
   prompt: 'Skyward Strike (Level 6): atordoar qual unidade inimiga?',
-  filter: (c, o) => o.controller !== c.p,
+  filter: (c, o) => c.g.isEnemy(o, c.p),
 };
 // ao jogar: conforme o XP agora; na resolução (c.item existe): conforme o que foi escolhido ao jogar
 const lvlChosen = (c: Ctx) => (c.item ? c.item.targetIds.length > 1 : c.g.level(c.p, 6));

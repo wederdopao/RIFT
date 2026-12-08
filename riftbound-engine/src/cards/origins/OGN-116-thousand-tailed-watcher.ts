@@ -8,7 +8,7 @@ registerCard({
     {
       label: '-3 de Might nas unidades inimigas (mínimo 1)',
       resolve: function* (c) {
-        for (const u of c.g.units().filter((o) => o.controller !== c.p)) c.g.giveMight(u, -3, 'turn', 1);
+        for (const u of c.g.units().filter((o) => c.g.isEnemy(o, c.p))) c.g.giveMight(u, -3, 'turn', 1);
       },
     },
   ],

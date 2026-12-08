@@ -12,7 +12,7 @@ registerCard({
   auras: [
     {
       moveCost: (g, src, units, to, mover) => {
-        if (mover === src.controller || to.t !== 'bf') return undefined;
+        if (!g.isOpp(mover, src.controller) || to.t !== 'bf') return undefined;
         const i = g.bfIndex(src);
         if (i < 0 || to.i !== i || units.length < 2) return undefined;
         return { energy: 0, power: Array.from({ length: units.length - 1 }, () => [...DOMAINS]) };

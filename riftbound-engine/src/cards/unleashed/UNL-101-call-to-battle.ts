@@ -1,6 +1,6 @@
 import { registerCard } from '../../engine/script';
 import type { Ctx } from '../../engine/script';
-import type { Loc, Obj, P } from '../../engine/types';
+import type { Loc, Obj } from '../../engine/types';
 
 // Mova uma unidade que você controla para um campo de batalha que você controla. Depois, escolha um oponente. Ele move
 // uma unidade que ele controla para o mesmo campo.
@@ -49,8 +49,9 @@ registerCard({
       if (!u || i === undefined) return;
       const to: Loc = { t: 'bf', i };
       if (u.zone === 'board' && !g.locEq(u.loc, to)) g.moveUnits([u], to, c.p);
-      // "escolha um oponente" (1x1: o único) — ele escolhe e move uma unidade dele para o mesmo campo
-      const opp = (1 - c.p) as P;
+      // "escolha um oponente" (com um só, sem pergunta) — ele escolhe e move uma unidade dele para o mesmo campo
+      const opp = yield* g.chooseOpponent(c.p, 'Call to Battle: qual oponente move uma unidade?');
+      if (opp === undefined) return;
       // a escolha dele tem de permitir o movimento (355.16): fora as que não podem ir para lá e as que ele está proibido
       // de mover (Vex, Apathetic: "ele não pode movê-la neste turno")
       const mine = g.units().filter((x) => x.controller === opp && !g.locEq(x.loc, to) && !g.moveBlocked(x, x.loc!, to) && !g.cantMoveBy(x, opp));

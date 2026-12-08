@@ -18,7 +18,7 @@ const fits = (g: Engine, t: Obj, k: C) => {
   const x = costOf(g, t);
   return x.energy <= k.energy && x.power <= k.power;
 };
-const friendlyUnits = (g: Engine, p: P) => g.units().filter((u) => u.controller === p);
+const friendlyUnits = (g: Engine, p: P) => g.units().filter((u) => g.isFriendly(u, p));
 registerCard({
   code: 'UNL-142',
   keywords: { reaction: true },

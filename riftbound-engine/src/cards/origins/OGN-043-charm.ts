@@ -11,7 +11,7 @@ registerCard({
       {
         prompt: 'Charm: mover qual unidade inimiga?',
         // só unidades com algum destino válido (regras 355.4.a e 355.16)
-        filter: (c, o) => o.controller !== c.p && moveDestinations(c, o).length > 0,
+        filter: (c, o) => c.g.isEnemy(o, c.p) && moveDestinations(c, o).length > 0,
       },
     ],
     choose: function* (c, ids) {

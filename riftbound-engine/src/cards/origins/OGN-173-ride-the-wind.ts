@@ -9,7 +9,7 @@ registerCard({
   keywords: { action: true },
   spell: {
     label: 'Ride the Wind',
-    targets: [{ prompt: 'Ride the Wind: mover e preparar qual unidade sua?', filter: (c, o) => o.controller === c.p }],
+    targets: [{ prompt: 'Ride the Wind: mover e preparar qual unidade sua?', filter: (c, o) => c.g.isFriendly(o, c.p) }],
     choose: function* (c, ids) {
       const g = c.g;
       const u = g.objs[ids[0]?.[0]];

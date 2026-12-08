@@ -26,9 +26,9 @@ registerCard({
       on: 'die',
       label: 'Unidade(s) inimiga(s) morreram: preparar a Sivir',
       cond: (c, ev) => {
-        if (!c.g.isUnit(ev.obj) || ev.controller === c.p) return false;
+        if (!c.g.isUnit(ev.obj) || !c.g.isOpp(ev.controller, c.p)) return false;
         // a primeira unidade inimiga deste lote de mortes dispara; as outras do mesmo lote não
-        const first = (ev.dying || []).find((d: any) => d.unit && d.controller !== c.p);
+        const first = (ev.dying || []).find((d: any) => d.unit && c.g.isOpp(d.controller, c.p));
         return !first || first.id === ev.obj.id;
       },
       resolve: function* (c) {

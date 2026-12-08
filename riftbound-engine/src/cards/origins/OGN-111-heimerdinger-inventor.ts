@@ -9,7 +9,8 @@ registerCard({
   code: 'OGN-111',
   borrowedActivated: (g, self) => {
     const p = self.controller;
-    const srcs = [...g.legendsOf(p), ...g.board().filter((o) => o.controller === p && o.id !== self.id && (g.isUnit(o) || g.isGear(o)))];
+    // "friendly": no 2v2 inclui a lenda e as permanentes do companheiro
+    const srcs = [...[p, ...g.teammates(p)].flatMap((q) => g.legendsOf(q)), ...g.board().filter((o) => g.isFriendly(o, p) && o.id !== self.id && (g.isUnit(o) || g.isGear(o)))];
     const out: { from: Obj; index: number }[] = [];
     const seen = new Set<string>();
     const add = (from: Obj, a: ActivatedDef, index: number) => {

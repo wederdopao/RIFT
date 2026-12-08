@@ -21,7 +21,7 @@ registerCard({
       targets: [
         {
           prompt: 'Imposing Challenger: mover qual unidade inimiga aqui (com menos Might)?',
-          filter: (c, o) => o.controller !== c.p && here(c, o) && c.g.bfs.some((_, i) => !(o.loc?.t === 'bf' && o.loc.i === i)),
+          filter: (c, o) => c.g.isEnemy(o, c.p) && here(c, o) && c.g.bfs.some((_, i) => !(o.loc?.t === 'bf' && o.loc.i === i)),
         },
       ],
       choose: function* (c, ids) {

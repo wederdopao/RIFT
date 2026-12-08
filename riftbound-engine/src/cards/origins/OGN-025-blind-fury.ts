@@ -1,6 +1,6 @@
 import { registerCard } from '../../engine/script';
 import { E } from '../helpers';
-import type { Obj, P } from '../../engine/types';
+import type { Obj } from '../../engine/types';
 
 // Action: cada oponente revela o topo do Main Deck. Escolha uma, bana-a e jogue-a ignorando o custo.
 // Depois recicle o resto. (No 1x1 há só uma carta revelada; não sobra nada para reciclar.)
@@ -15,8 +15,8 @@ registerCard({
     resolve: function* (c) {
       const g = c.g;
       const revealed: Obj[] = [];
-      for (const q of [0, 1] as P[]) {
-        if (q === c.p || !g.pl[q].mainDeck.length) continue;
+      for (const q of g.opponents(c.p)) {
+        if (!g.pl[q].mainDeck.length) continue;
         // revealTop: substituições de revelar (Void Hatchling), Nocturne e "ao ser revelada" (Undertitan)
         for (const top of yield* g.revealTop(q, 1)) revealed.push(top);
       }

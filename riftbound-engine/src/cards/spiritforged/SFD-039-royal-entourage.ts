@@ -1,5 +1,4 @@
 import { registerCard } from '../../engine/script';
-import type { P } from '../../engine/types';
 
 // Quando você me joga, prepare ou exaura uma lenda. A lenda é alvo (regra 355.10.a: "Ready a legend" é alvo), de
 // qualquer jogador (RiftJudge FAQ #121); preparar ou exaurir é decidido na resolução (não é "escolha um").
@@ -12,7 +11,7 @@ registerCard({
         {
           prompt: 'Royal Entourage: preparar ou exaurir qual lenda?',
           kind: 'object',
-          cands: (c) => ([0, 1] as P[]).flatMap((p) => c.g.legendsOf(p)),
+          cands: (c) => c.g.players().flatMap((p) => c.g.legendsOf(p)),
         },
       ],
       resolve: function* (c) {

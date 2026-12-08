@@ -6,8 +6,8 @@ registerCard({
   spell: {
     label: 'Last Breath',
     targets: [
-      { prompt: 'Last Breath: preparar qual unidade sua?', filter: (c, o) => o.controller === c.p },
-      { prompt: 'Last Breath: dano em qual unidade inimiga num campo?', filter: (c, o) => o.controller !== c.p && c.g.bfIndex(o) >= 0 },
+      { prompt: 'Last Breath: preparar qual unidade sua?', filter: (c, o) => c.g.isFriendly(o, c.p) },
+      { prompt: 'Last Breath: dano em qual unidade inimiga num campo?', filter: (c, o) => c.g.isEnemy(o, c.p) && c.g.bfIndex(o) >= 0 },
     ],
     resolve: function* (c) {
       const g = c.g;

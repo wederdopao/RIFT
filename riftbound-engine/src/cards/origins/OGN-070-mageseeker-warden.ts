@@ -7,9 +7,9 @@ registerCard({
   code: 'OGN-070',
   auras: [
     {
-      playLoc: (g, src, p, card, loc) => !(src.zone === 'board' && g.bfIndex(src) >= 0 && p !== src.controller && loc.t !== 'base'),
+      playLoc: (g, src, p, card, loc) => !(src.zone === 'board' && g.bfIndex(src) >= 0 && g.isOpp(p, src.controller) && loc.t !== 'base'),
       blockReady: (g, src, o) =>
-        src.zone === 'board' && g.bfIndex(src) >= 0 && o.controller !== src.controller && (g.isUnit(o) || g.isGear(o)),
+        src.zone === 'board' && g.bfIndex(src) >= 0 && g.isEnemy(o, src.controller) && (g.isUnit(o) || g.isGear(o)),
     },
   ],
 });

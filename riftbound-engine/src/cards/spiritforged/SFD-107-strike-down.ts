@@ -24,9 +24,9 @@ registerCard({
     targets: [
       {
         prompt: 'Strike Down: qual unidade aliada equipada?',
-        filter: (c, o) => o.controller === c.p && c.g.isEquipped(o),
+        filter: (c, o) => c.g.isFriendly(o, c.p) && c.g.isEquipped(o),
       },
-      { prompt: 'Strike Down: dano em qual unidade inimiga?', filter: (c, o) => o.controller !== c.p },
+      { prompt: 'Strike Down: dano em qual unidade inimiga?', filter: (c, o) => c.g.isEnemy(o, c.p) },
       {
         prompt: 'Strike Down: depois, soltar qual equipamento dessa unidade?',
         kind: 'gear',

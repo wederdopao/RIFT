@@ -6,7 +6,7 @@ import type { P } from '../../engine/types';
 // 1 runa exaurida.
 // Custo obrigatório pago ao jogar (357.2); morte substituída (Tactical Retreat, Sett) ainda paga o custo e o spell
 // resolve inteiro (357.2.a; RiftJudge #9931, #10651) — mas sem Deathknell da unidade (808.1.d.1).
-const mighty = (g: Engine, p: P) => g.units().filter((u) => u.controller === p && g.isMighty(u));
+const mighty = (g: Engine, p: P) => g.units().filter((u) => g.isFriendly(u, p) && g.isMighty(u));
 registerCard({
   code: 'UNL-173',
   keywords: { reaction: true },

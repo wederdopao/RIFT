@@ -12,7 +12,7 @@ registerCard({
       exhaustSelf: true,
       cost: E(1, 'Order'),
       alwaysResolve: true,
-      targets: [{ prompt: 'Baited Hook: matar qual unidade sua?', filter: (c, o) => o.controller === c.p }],
+      targets: [{ prompt: 'Baited Hook: matar qual unidade sua?', filter: (c, o) => c.g.isFriendly(o, c.p) }],
       resolve: function* (c) {
         const g = c.g;
         const u = c.targets[0]?.[0];

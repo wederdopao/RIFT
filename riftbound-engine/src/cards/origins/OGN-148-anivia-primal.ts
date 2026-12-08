@@ -11,7 +11,7 @@ registerCard({
       resolve: function* (c) {
         const i = c.g.bfIndex(c.self);
         if (c.self.zone !== 'board' || i < 0) return;
-        for (const u of c.g.unitsAtBf(i).filter((x) => x.controller !== c.p)) c.g.dealDamage(u, 3, c.self);
+        for (const u of c.g.unitsAtBf(i).filter((x) => c.g.isEnemy(x, c.p))) c.g.dealDamage(u, 3, c.self);
       },
     },
   ],

@@ -9,12 +9,12 @@ import type { Obj } from '../../engine/types';
 const ok = (c: Ctx, o: Obj) => {
   const g = c.g;
   const it = g.chainItemOf(o);
-  if (!it || it.controller === c.p) return false;
+  if (!it || !g.isOpp(it.controller, c.p)) return false;
   // escolhas de todas as execuções: a normal e as de cada instância de Repeat paga (820.2.a, 820.3)
   const ids = [...it.targetIds.flat(), ...(it.repeatIds || []).flat(), ...(it.moreRepeats || []).flatMap((x) => x.ids.flat())];
   return ids.some((id) => {
     const t = g.objs[id];
-    return !!t && t.zone === 'board' && t.controller === c.p && (g.isUnit(t) || g.isGear(t));
+    return !!t && t.zone === 'board' && g.isFriendly(t, c.p) && (g.isUnit(t) || g.isGear(t));
   });
 };
 registerCard({

@@ -22,7 +22,7 @@ registerCard({
         {
           prompt: 'Evelynn: mover qual unidade inimiga (de outro local) para o campo dela?',
           ignoreHidden: true,
-          filter: (c, o) => o.controller !== c.p && !c.g.locEq(o.loc, c.self.loc),
+          filter: (c, o) => c.g.isEnemy(o, c.p) && !c.g.locEq(o.loc, c.self.loc),
         },
       ],
       resolve: function* (c) {

@@ -11,7 +11,7 @@ registerCard({
       grantActivated: (g, src, holder) => {
         const i = g.bfOf(src);
         const ctrl = i >= 0 ? g.bfs[i].controller : null;
-        return ctrl !== null && g.kind(holder) === 'legend' && holder.controller === ctrl ? [0] : [];
+        return ctrl !== null && g.kind(holder) === 'legend' && !g.isOpp(holder.controller, ctrl) ? [0] : []; // lendas aliadas
       },
     },
   ],

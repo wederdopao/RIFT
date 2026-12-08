@@ -37,7 +37,7 @@ registerCard({
       targets: [
         {
           prompt: "Kha'Zix: mover qual unidade aliada exaurida de um campo para a base?",
-          filter: (c, o) => o.controller === c.p && o.exhausted && c.g.bfIndex(o) >= 0,
+          filter: (c, o) => c.g.isFriendly(o, c.p) && o.exhausted && c.g.bfIndex(o) >= 0,
         },
       ],
       resolve: function* (c) {

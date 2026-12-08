@@ -7,7 +7,8 @@ registerCard({
     {
       addCostMod: (g, src, _card, p, kind) => {
         const i = g.bfOf(src);
-        return kind === 'repeat' && i >= 0 && g.bfs[i].controller === p ? { energy: 1 } : undefined;
+        const ctl = i >= 0 ? g.bfs[i].controller : null;
+        return kind === 'repeat' && ctl !== null && !g.isOpp(ctl, p) ? { energy: 1 } : undefined; // custos Repeat aliados
       },
     },
   ],

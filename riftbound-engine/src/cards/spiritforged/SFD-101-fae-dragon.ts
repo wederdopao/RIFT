@@ -8,7 +8,7 @@ registerCard({
   onPlay: [
     {
       label: 'Buff em até quatro unidades aliadas',
-      targets: [{ prompt: 'Fae Dragon: dar Buff a até quatro unidades aliadas', filter: (c, o) => o.controller === c.p, min: 0, max: 4 }],
+      targets: [{ prompt: 'Fae Dragon: dar Buff a até quatro unidades aliadas', filter: (c, o) => c.g.isFriendly(o, c.p), min: 0, max: 4 }],
       resolve: function* (c) {
         for (const u of c.targets[0] || []) c.g.buff(u, c.p);
       },

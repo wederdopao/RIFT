@@ -9,8 +9,8 @@ registerCard({
   spell: {
     label: 'Star-Crossed',
     targets: [
-      { prompt: 'Star-Crossed: devolver qual unidade aliada?', filter: (c, o) => o.controller === c.p },
-      { prompt: 'Star-Crossed: devolver qual unidade inimiga?', filter: (c, o) => o.controller !== c.p },
+      { prompt: 'Star-Crossed: devolver qual unidade aliada?', filter: (c, o) => c.g.isFriendly(o, c.p) },
+      { prompt: 'Star-Crossed: devolver qual unidade inimiga?', filter: (c, o) => c.g.isEnemy(o, c.p) },
     ],
     resolve: function* (c) {
       for (const grp of c.targets) for (const u of grp) c.g.returnToHand(u);

@@ -19,7 +19,7 @@ registerCard({
   },
   auras: [
     {
-      cantBeChosen: (g, src, t, by) => t.id === src.id && by !== src.controller && g.levelReached(src, 16),
+      cantBeChosen: (g, src, t, by) => t.id === src.id && g.isOpp(by, src.controller) && g.levelReached(src, 16),
     },
   ],
 });

@@ -10,10 +10,10 @@ registerCard({
   spell: {
     label: 'Convergent Mutation',
     targets: [
-      { prompt: 'Convergent Mutation: aumentar o Might de qual unidade sua?', filter: (c, o) => o.controller === c.p },
+      { prompt: 'Convergent Mutation: aumentar o Might de qual unidade sua?', filter: (c, o) => c.g.isFriendly(o, c.p) },
       {
         prompt: 'Convergent Mutation: até o Might de qual outra unidade sua?',
-        filter: (c, o) => o.controller === c.p && !c.targets[0]?.some((u) => u.id === o.id),
+        filter: (c, o) => c.g.isFriendly(o, c.p) && !c.targets[0]?.some((u) => u.id === o.id),
       },
     ],
     resolve: function* (c) {

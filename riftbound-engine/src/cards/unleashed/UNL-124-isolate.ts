@@ -11,7 +11,7 @@ registerCard({
   code: 'UNL-124',
   spell: {
     label: 'Isolate',
-    targets: [{ prompt: 'Isolate: mover qual unidade inimiga de um campo para a base dela?', filter: (c, o) => o.controller !== c.p && c.g.bfIndex(o) >= 0 }],
+    targets: [{ prompt: 'Isolate: mover qual unidade inimiga de um campo para a base dela?', filter: (c, o) => c.g.isEnemy(o, c.p) && c.g.bfIndex(o) >= 0 }],
     resolve: function* (c) {
       const g = c.g;
       const u = c.targets[0][0];
@@ -21,7 +21,7 @@ registerCard({
       const to: Loc = { t: 'base', p: u.controller };
       g.moveUnits([u], to, c.p);
       if (!g.locEq(u.loc, to)) return; // o movimento não aconteceu: a instrução ligada é ignorada
-      const alone = g.unitsAtBf(i).some((x) => x.controller !== c.p && g.isAlone(x));
+      const alone = g.unitsAtBf(i).some((x) => g.isEnemy(x, c.p) && g.isAlone(x));
       if (alone) yield* g.draw(c.p, 1);
     },
   },

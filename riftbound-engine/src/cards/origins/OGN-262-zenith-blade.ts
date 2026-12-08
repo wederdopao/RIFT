@@ -9,8 +9,8 @@ registerCard({
   spell: {
     label: 'Zenith Blade',
     targets: [
-      { prompt: 'Zenith Blade: atordoar qual unidade inimiga num campo?', filter: (c, o) => o.controller !== c.p && c.g.bfIndex(o) >= 0 },
-      { prompt: 'Zenith Blade: unidade sua que pode ir para lá (opcional)', filter: (c, o) => o.controller === c.p, min: 0, max: 1 },
+      { prompt: 'Zenith Blade: atordoar qual unidade inimiga num campo?', filter: (c, o) => c.g.isEnemy(o, c.p) && c.g.bfIndex(o) >= 0 },
+      { prompt: 'Zenith Blade: unidade sua que pode ir para lá (opcional)', filter: (c, o) => c.g.isFriendly(o, c.p), min: 0, max: 1 },
     ],
     resolve: function* (c) {
       const g = c.g;

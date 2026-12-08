@@ -11,7 +11,7 @@ registerCard({
   keywords: { reaction: true },
   spell: {
     label: 'Thrill of the Hunt',
-    targets: [{ prompt: 'Thrill of the Hunt: banir qual unidade aliada?', filter: (c, o) => o.controller === c.p }],
+    targets: [{ prompt: 'Thrill of the Hunt: banir qual unidade aliada?', filter: (c, o) => c.g.isFriendly(o, c.p) }],
     resolve: function* (c) {
       const g = c.g;
       const u = c.targets[0][0];

@@ -7,7 +7,7 @@ registerCard({
   auras: [
     {
       might: (g, src, t) => {
-        if (src.zone !== 'board' || t.id === src.id || t.controller !== src.controller || t.buffs <= 0) return 0;
+        if (src.zone !== 'board' || t.id === src.id || !g.isFriendly(t, src.controller) || t.buffs <= 0) return 0;
         const i = g.bfIndex(src);
         return i >= 0 && g.bfIndex(t) === i ? 2 : 0;
       },

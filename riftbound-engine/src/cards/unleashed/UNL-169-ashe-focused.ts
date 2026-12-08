@@ -3,7 +3,7 @@ import type { P } from '../../engine/types';
 
 // Quando você me joga, escolha um oponente. Ele revela a mão. Escolha uma carta revelada assim e bana-a. Quando ele
 // segurar (hold), devolva-a para a mão dele (mesmo que eu não esteja mais no tabuleiro).
-// - No 1x1 o oponente é único. A mão não é zona pública: a carta é escolhida na resolução (não é alvo, 355.10.a).
+// - A mão não é zona pública: a carta é escolhida na resolução (não é alvo, 355.10.a).
 // - "Quando ele segurar" é um gatilho atrasado criado na resolução e independente de mim (RiftJudge #9740): no próximo
 //   hold dele, a carta volta se ainda estiver banida (se saiu e voltou, é outro objeto: nada).
 registerCard({
@@ -11,9 +11,15 @@ registerCard({
   onPlay: [
     {
       label: 'O oponente revela a mão; banir uma carta até ele segurar um campo',
+      // o oponente é escolhido ao pôr na pilha (com um só, sem pergunta)
+      prepare: function* (c) {
+        c.data.opp = yield* c.g.chooseOpponent(c.p, 'Ashe: qual oponente revela a mão?');
+        return true;
+      },
       resolve: function* (c) {
         const g = c.g;
-        const op = (1 - c.p) as P;
+        const op = c.data.opp as P | undefined;
+        if (op === undefined) return;
         const hand = g.pl[op].hand.map((id) => g.objs[id]);
         g.say(`${g.pname(op)} revela a mão: ${hand.length ? hand.map((o) => g.name(o)).join(', ') : '(vazia)'}.`, op);
         if (!hand.length) return;

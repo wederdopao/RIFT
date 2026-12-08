@@ -9,7 +9,7 @@ registerCard({
       label: 'Exaurir para comprar 1',
       optional: 'exaurir para comprar 1?',
       cond: (c, ev) =>
-        ev.killer === c.p && ev.controller !== c.p && !!ev.snap?.stunned && c.g.isUnit(ev.obj) && !c.self.exhausted,
+        ev.killer === c.p && c.g.isOpp(ev.controller, c.p) && !!ev.snap?.stunned && c.g.isUnit(ev.obj) && !c.self.exhausted,
       extraCost: function* (c) {
         if (c.self.zone !== 'board' || c.self.exhausted) return false;
         c.g.exhaust(c.self);

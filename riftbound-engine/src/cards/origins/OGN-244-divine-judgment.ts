@@ -1,5 +1,4 @@
 import { registerCard } from '../../engine/script';
-import { opp } from '../../engine/engine';
 import type { Obj, P } from '../../engine/types';
 
 // Cada jogador escolhe 2 unidades, 2 gear, 2 runas e 2 cartas da mão. Recicle o resto.
@@ -18,7 +17,7 @@ registerCard({
         ['gear', () => g.board().filter((o) => g.isGear(o))],
         ['runas', () => g.board().filter((o) => g.kind(o) === 'rune')],
       ];
-      const players: P[] = [g.active, opp(g.active)];
+      const players: P[] = g.players();
       for (const p of players) {
         for (const [what, all] of pools) {
           const cands = all();
@@ -28,7 +27,7 @@ registerCard({
             p,
             'choose',
             `Divine Judgment: escolha ${n} ${what} em jogo (de qualquer jogador) para não reciclar`,
-            cands.map((o) => ({ id: o.id, label: `${g.describe(o)}${o.controller !== p ? ' — do oponente' : ''}${kept.has(o) ? ' (já escolhida)' : ''}`, obj: o.id })),
+            cands.map((o) => ({ id: o.id, label: `${g.describe(o)}${o.controller !== p ? ` — de ${g.pname(o.controller)}` : ''}${kept.has(o) ? ' (já escolhida)' : ''}`, obj: o.id })),
             n,
             n,
           );

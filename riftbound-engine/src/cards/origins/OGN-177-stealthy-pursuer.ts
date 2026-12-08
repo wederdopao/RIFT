@@ -13,7 +13,7 @@ registerCard({
       label: 'Ir junto com a unidade aliada',
       cond: (c, ev) => {
         const u: Obj | undefined = ev.unit;
-        if (!u || u.id === c.self.id || u.controller !== c.p) return false;
+        if (!u || u.id === c.self.id || !c.g.isFriendly(u, c.p)) return false;
         return c.g.locEq(c.self.loc, ev.from);
       },
       resolve: function* (c) {

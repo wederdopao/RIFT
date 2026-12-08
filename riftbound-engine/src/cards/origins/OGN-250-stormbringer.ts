@@ -17,7 +17,7 @@ registerCard({
       const i = g.bfOf(bf);
       const m = Math.max(0, g.might(u));
       // o texto não diz quem causa o dano: a fonte é o próprio spell (regra 417.6.a), então vale Bonus Damage de spell
-      for (const e of g.unitsAtBf(i).filter((x) => x.controller !== c.p)) g.dealDamage(e, m, c.self);
+      for (const e of g.unitsAtBf(i).filter((x) => g.isEnemy(x, c.p))) g.dealDamage(e, m, c.self);
       g.moveUnits([u], { t: 'bf', i }, c.p);
     },
   },

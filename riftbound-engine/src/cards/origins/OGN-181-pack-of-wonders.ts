@@ -6,12 +6,12 @@ import type { Obj } from '../../engine/types';
 const permSpec: TargetSpec = {
   prompt: 'Pack of Wonders: devolver qual gear ou unidade sua para a mão?',
   kind: 'permanent',
-  filter: (c, o) => o.controller === c.p && o.id !== c.self.id,
+  filter: (c, o) => c.g.isFriendly(o, c.p) && o.id !== c.self.id,
 };
 const fdSpec: TargetSpec = {
   prompt: 'Pack of Wonders: devolver qual carta escondida sua para a mão?',
   kind: 'facedown',
-  filter: (c, o) => o.controller === c.p,
+  filter: (c, o) => c.g.isFriendly(o, c.p),
 };
 const has = (c: Ctx, s: TargetSpec) => c.g.targetCandidates(c, s).length > 0;
 registerCard({

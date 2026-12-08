@@ -17,7 +17,7 @@ registerCard({
         ev.by === c.p &&
         ev.player === c.p &&
         !c.g.pending.some((x) => x.sourceId === c.self.id && x.ev?.type === 'recycle' && x.ev.batch === ev.batch),
-      targets: [{ prompt: 'Karma: Buff em qual unidade sua?', filter: (c, o) => o.controller === c.p }],
+      targets: [{ prompt: 'Karma: Buff em qual unidade sua?', filter: (c, o) => c.g.isFriendly(o, c.p) }],
       resolve: function* (c) {
         const u = c.targets[0][0];
         if (u) c.g.buff(u, c.p);

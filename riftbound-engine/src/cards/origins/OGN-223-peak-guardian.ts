@@ -13,7 +13,7 @@ registerCard({
         g.buff(c.self, c.p);
         const i = g.bfIndex(c.self);
         if (i < 0) return;
-        for (const u of g.unitsAtBf(i, c.p)) if (u.id !== c.self.id) g.buff(u, c.p);
+        for (const u of g.unitsAtBf(i)) if (u.id !== c.self.id && g.isFriendly(u, c.p)) g.buff(u, c.p);
       },
     },
   ],

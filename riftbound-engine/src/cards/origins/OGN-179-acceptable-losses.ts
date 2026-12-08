@@ -1,5 +1,4 @@
 import { registerCard } from '../../engine/script';
-import { opp } from '../../engine/engine';
 import type { Obj } from '../../engine/types';
 
 // Action: cada jogador mata um dos próprios gears.
@@ -13,7 +12,7 @@ registerCard({
     resolve: function* (c) {
       const g = c.g;
       const chosen: Obj[] = [];
-      for (const p of [g.active, opp(g.active)]) {
+      for (const p of g.players()) {
         const gear = g.gearOf(p);
         if (!gear.length) continue;
         const [o] = yield* g.chooseObj(p, 'Acceptable Losses: qual gear seu vai morrer?', gear);

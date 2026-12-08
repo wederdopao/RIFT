@@ -8,7 +8,7 @@ registerCard({
       on: 'buff',
       label: 'Pagar Body e exaurir para preparar a unidade',
       optional: 'Pagar 1 Body e exaurir Mistfall para preparar a unidade?',
-      cond: (c, ev) => ev.player === c.p && ev.unit?.controller === c.p && !c.self.exhausted,
+      cond: (c, ev) => ev.player === c.p && !!ev.unit && c.g.isFriendly(ev.unit, c.p) && !c.self.exhausted,
       cost: E(0, 'Body'),
       extraCost: function* (c) {
         if (c.self.exhausted || c.self.zone !== 'board') return false;

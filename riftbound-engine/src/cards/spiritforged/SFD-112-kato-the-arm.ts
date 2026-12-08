@@ -14,7 +14,7 @@ registerCard({
       on: 'move',
       label: 'Dar minhas palavras-chave e meu Might a outra unidade aliada',
       cond: (c, ev) => ev.unit?.id === c.self.id && ev.to?.t === 'bf',
-      targets: [{ prompt: 'Kato the Arm: qual outra unidade aliada?', filter: (c, o) => o.controller === c.p && o.id !== c.self.id }],
+      targets: [{ prompt: 'Kato the Arm: qual outra unidade aliada?', filter: (c, o) => c.g.isFriendly(o, c.p) && o.id !== c.self.id }],
       resolve: function* (c) {
         const g = c.g;
         const u = c.targets[0][0];

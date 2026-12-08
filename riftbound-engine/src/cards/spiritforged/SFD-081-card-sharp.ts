@@ -1,6 +1,4 @@
 import { registerCard } from '../../engine/script';
-import { opp } from '../../engine/engine';
-import type { P } from '../../engine/types';
 
 // Quando você me joga, você e cada oponente podem jogar uma ficha de gear Gold exaurida. Para cada oponente que jogou,
 // você joga uma ficha de gear Gold exaurida.
@@ -14,11 +12,13 @@ registerCard({
       label: 'Você e o oponente podem jogar Gold',
       resolve: function* (c) {
         const g = c.g;
+        // multijogador: você e cada oponente (não o companheiro do 2v2), em ordem de turno; um Gold extra por oponente que jogou
+        const who = g.players().filter((p) => p === c.p || g.isOpp(p, c.p));
         const yes: Record<number, boolean> = {};
-        for (const p of [g.active, opp(g.active)] as P[])
+        for (const p of who)
           yes[p] = yield* g.yesNo(p, `Card Sharp: jogar uma ficha de Gold exaurida?${p !== c.p ? ` (se jogar, ${g.pname(c.p)} joga outra)` : ''}`);
-        for (const p of [g.active, opp(g.active)] as P[]) if (yes[p]) g.createToken('TOK-GOLD', p, { t: 'base', p }, false);
-        if (yes[opp(c.p)]) g.createToken('TOK-GOLD', c.p, { t: 'base', p: c.p }, false);
+        for (const p of who) if (yes[p]) g.createToken('TOK-GOLD', p, { t: 'base', p }, false);
+        for (const p of who) if (p !== c.p && yes[p]) g.createToken('TOK-GOLD', c.p, { t: 'base', p: c.p }, false);
       },
     },
   ],

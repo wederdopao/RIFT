@@ -6,5 +6,5 @@ import { registerCard } from '../../engine/script';
 registerCard({
   code: 'SFD-060',
   keywords: { deflect: 1 },
-  auras: [{ cantGainPoints: (g, src, p) => src.zone === 'board' && g.bfIndex(src) >= 0 && p !== src.controller }],
+  auras: [{ cantGainPoints: (g, src, p) => src.zone === 'board' && g.bfIndex(src) >= 0 && g.isOpp(p, src.controller) }],
 });

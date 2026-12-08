@@ -1,6 +1,5 @@
 import { registerCard } from '../../engine/script';
 import type { TargetSpec } from '../../engine/script';
-import type { P } from '../../engine/types';
 
 // [Reaction]. Escolha um — • Escolha até 3 cartas dos descartes dos oponentes. Os donos as reciclam. • Compre 1.
 // - O modo é escolhido ao jogar (355.3). As cartas do descarte (zona pública) são alvos (355.10.a), de 0 a 3 (355.13).
@@ -9,7 +8,7 @@ import type { P } from '../../engine/types';
 const TRASH: TargetSpec = {
   prompt: 'Disposal Order: quais cartas dos descartes dos oponentes? (até 3)',
   kind: 'trash',
-  filter: (c, o) => o.owner !== c.p && o.zone === 'trash',
+  filter: (c, o) => c.g.isOpp(o.owner, c.p) && o.zone === 'trash',
   min: 0,
   max: 3,
 };
@@ -31,7 +30,7 @@ registerCard({
       const g = c.g;
       if (c.data[`mode${c.rep}`] === 'draw') return yield* g.draw(c.p, 1);
       const cards = (c.targets[0] || []).filter((o) => o.zone === 'trash');
-      for (const owner of [0, 1] as P[]) {
+      for (const owner of g.allP) {
         const mine = cards.filter((o) => o.owner === owner);
         if (mine.length) yield* g.recycleCards(mine, { by: owner });
       }

@@ -10,7 +10,7 @@ registerCard({
       zone: 'self',
       label: 'Deathknell: 4 de dano a uma unidade inimiga',
       cond: (c, ev) => ev.obj?.id === c.self.id,
-      targets: [{ prompt: 'Ruined Rex: 4 de dano em qual unidade inimiga?', filter: (c, o) => o.controller !== c.p }],
+      targets: [{ prompt: 'Ruined Rex: 4 de dano em qual unidade inimiga?', filter: (c, o) => c.g.isEnemy(o, c.p) }],
       resolve: function* (c) {
         const u = c.targets[0][0];
         if (u) c.g.dealDamage(u, 4, c.self);

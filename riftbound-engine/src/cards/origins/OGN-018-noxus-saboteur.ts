@@ -8,7 +8,7 @@ registerCard({
   auras: [
     {
       blockPlay: (g, src, card, p, via) =>
-        src.zone === 'board' && via === 'hidden' && p !== src.controller && g.bfIndex(src) >= 0 && g.bfIndex(card) === g.bfIndex(src),
+        src.zone === 'board' && via === 'hidden' && g.isOpp(p, src.controller) && g.bfIndex(src) >= 0 && g.bfIndex(card) === g.bfIndex(src),
     },
   ],
 });

@@ -15,7 +15,7 @@ registerCard({
     {
       on: 'play',
       label: 'Atordoar a unidade jogada pelo oponente',
-      cond: (c, ev) => !!ev.obj && c.g.isUnit(ev.obj) && ev.player !== c.p && c.g.bfIndex(c.self) >= 0,
+      cond: (c, ev) => !!ev.obj && c.g.isUnit(ev.obj) && ev.player !== undefined && c.g.isOpp(ev.player, c.p) && c.g.bfIndex(c.self) >= 0,
       prepare: function* (c) {
         c.data.uid = c.ev!.obj.id;
         c.data.ver = c.ev!.obj.zoneVersion;

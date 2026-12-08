@@ -23,7 +23,7 @@ function friendlyChosen(c: Ctx, o: Obj): Set<string> | undefined {
     ids.forEach((grp, si) =>
       grp.forEach((id, k) => {
         const t = g.objs[id];
-        if (t && t.zone === 'board' && t.zoneVersion === vers[si]?.[k] && g.isUnit(t) && t.controller === c.p) out.add(id);
+        if (t && t.zone === 'board' && t.zoneVersion === vers[si]?.[k] && g.isUnit(t) && g.isFriendly(t, c.p)) out.add(id);
       }),
     );
   return out;
@@ -35,14 +35,14 @@ registerCard({
   spell: {
     label: 'Repulse',
     targets: [
-      { prompt: 'Repulse: qual unidade sua num campo de batalha?', filter: (c, o) => o.controller === c.p && c.g.bfIndex(o) >= 0 },
+      { prompt: 'Repulse: qual unidade sua num campo de batalha?', filter: (c, o) => c.g.isFriendly(o, c.p) && c.g.bfIndex(o) >= 0 },
       {
         prompt: 'Repulse: anular qual spell ou habilidade inimiga (que escolhe só essa unidade sua)?',
         kind: 'chainItem',
         filter: (c, o) => {
           const u = c.targets[0]?.[0];
           const it = c.g.chainItemOf(o);
-          if (!u || !it || it.controller === c.p) return false;
+          if (!u || !it || !c.g.isOpp(it.controller, c.p)) return false;
           const ch = friendlyChosen(c, o);
           return !!ch && ch.size === 1 && ch.has(u.id);
         },

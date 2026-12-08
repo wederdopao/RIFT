@@ -7,8 +7,8 @@ registerCard({
   spell: {
     label: 'Challenge',
     targets: [
-      { prompt: 'Challenge: sua unidade', filter: (c, o) => o.controller === c.p },
-      { prompt: 'Challenge: unidade inimiga', filter: (c, o) => o.controller !== c.p },
+      { prompt: 'Challenge: sua unidade', filter: (c, o) => c.g.isFriendly(o, c.p) },
+      { prompt: 'Challenge: unidade inimiga', filter: (c, o) => c.g.isEnemy(o, c.p) },
     ],
     resolve: function* (c) {
       const a = c.targets[0][0];

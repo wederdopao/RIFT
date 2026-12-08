@@ -16,7 +16,7 @@ registerCard({
       label: 'Mover uma unidade inimiga para este campo',
       optional: 'Mover uma unidade inimiga para o campo para onde eu fui?',
       cond: (c, ev) => ev.unit?.id === c.self.id && ev.to?.t === 'bf',
-      targets: [{ prompt: 'Irresistible Faefolk: mover qual unidade inimiga?', filter: (c, o) => o.controller !== c.p && !c.g.locEq(o.loc, c.ev!.to) }],
+      targets: [{ prompt: 'Irresistible Faefolk: mover qual unidade inimiga?', filter: (c, o) => c.g.isEnemy(o, c.p) && !c.g.locEq(o.loc, c.ev!.to) }],
       resolve: function* (c) {
         const u = c.targets[0][0];
         const to = c.ev!.to as Loc;

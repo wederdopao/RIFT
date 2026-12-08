@@ -12,7 +12,7 @@ registerCard({
   spell: {
     label: 'Stare Down',
     targets: [
-      { prompt: 'Stare Down: escolha uma unidade sua', filter: (c, o) => o.controller === c.p },
+      { prompt: 'Stare Down: escolha uma unidade sua', filter: (c, o) => c.g.isFriendly(o, c.p) },
       { prompt: 'Stare Down: escolha um campo de batalha', kind: 'battlefield' },
     ],
     alwaysResolve: true,
@@ -23,7 +23,7 @@ registerCard({
       if (u && bf && u.zone === 'board') {
         const i = g.bfOf(bf);
         const m = g.might(u);
-        const enemies = g.unitsAtBf(i).filter((x) => x.controller !== c.p && g.might(x) < m);
+        const enemies = g.unitsAtBf(i).filter((x) => g.isEnemy(x, c.p) && g.might(x) < m);
         const byCtrl = new Map<P, Obj[]>();
         for (const x of enemies) byCtrl.set(x.controller, [...(byCtrl.get(x.controller) || []), x]);
         for (const [p, us] of byCtrl) g.moveUnits(us, { t: 'base', p }, c.p);

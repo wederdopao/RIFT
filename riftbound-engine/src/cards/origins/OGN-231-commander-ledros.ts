@@ -24,11 +24,11 @@ registerCard({
     {
       label: 'Matar unidades suas para reduzir o custo em [Order] por unidade?',
       flag: 'killed',
-      canPay: (g, self, p) => g.units().some((u) => u.controller === p),
-      best: (g, self, p, cost) => cut(cost, g.units().filter((u) => u.controller === p).length),
+      canPay: (g, self, p) => g.units().some((u) => g.isFriendly(u, p)),
+      best: (g, self, p, cost) => cut(cost, g.units().filter((u) => g.isFriendly(u, p)).length),
       pay: function* (c) {
         const g = c.g;
-        const us = g.units().filter((u) => u.controller === c.p);
+        const us = g.units().filter((u) => g.isFriendly(u, c.p));
         if (!us.length) return false;
         // custo até aqui (jogada por efeito informa em costSoFar; da mão/zona de campeão é o custo com descontos)
         const base: Cost = c.data.costSoFar ?? g.minCostFor(c.p, c.self, 'hand');

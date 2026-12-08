@@ -1,5 +1,4 @@
 import { registerCard } from '../../engine/script';
-import { opp } from '../../engine/engine';
 
 // Deflect. Na primeira vez em que eu venço um combate em cada turno, você ganha 1 ponto. Quando eu morro em combate,
 // escolha um oponente: ele ganha 1 ponto.
@@ -32,7 +31,8 @@ registerCard({
       label: 'Morri em combate: o oponente ganha 1 ponto',
       cond: (c, ev) => ev.obj?.id === c.self.id && !!ev.snap?.role,
       resolve: function* (c) {
-        const o = opp(c.p);
+        const o = yield* c.g.chooseOpponent(c.p, 'Draven, Audacious: qual oponente ganha 1 ponto?');
+        if (o === undefined) return;
         c.g.gainPoints(o, 1, 'Draven, Audacious');
       },
     },

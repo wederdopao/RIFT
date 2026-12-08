@@ -22,7 +22,7 @@ registerCard({
       on: 'play',
       label: 'Roubar um gear inimigo (custo adicional pago)',
       cond: (c, ev) => ev.obj?.id === c.self.id && !!ev.data?.paid,
-      targets: [{ prompt: 'Akshan: mover qual gear inimigo para a sua base?', kind: 'gear', filter: (c, o) => o.controller !== c.p }],
+      targets: [{ prompt: 'Akshan: mover qual gear inimigo para a sua base?', kind: 'gear', filter: (c, o) => c.g.isEnemy(o, c.p) }],
       prepare: function* (c) {
         c.data.akshanVer = c.self.zoneVersion; // o Akshan que foi jogado
         return true;

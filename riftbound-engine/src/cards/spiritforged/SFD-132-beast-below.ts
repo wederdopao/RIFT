@@ -9,8 +9,8 @@ registerCard({
     {
       label: 'Devolver outra unidade aliada e uma inimiga para a mão',
       targets: [
-        { prompt: 'Beast Below: devolver qual outra unidade aliada?', filter: (c, o) => o.controller === c.p && o.id !== c.self.id },
-        { prompt: 'Beast Below: devolver qual unidade inimiga?', filter: (c, o) => o.controller !== c.p },
+        { prompt: 'Beast Below: devolver qual outra unidade aliada?', filter: (c, o) => c.g.isFriendly(o, c.p) && o.id !== c.self.id },
+        { prompt: 'Beast Below: devolver qual unidade inimiga?', filter: (c, o) => c.g.isEnemy(o, c.p) },
       ],
       resolve: function* (c) {
         for (const u of [c.targets[0][0], c.targets[1][0]]) if (u) c.g.returnToHand(u);

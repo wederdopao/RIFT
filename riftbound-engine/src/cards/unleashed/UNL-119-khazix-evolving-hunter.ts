@@ -11,7 +11,7 @@ import { xpCost } from '../helpers';
 //   dano (como Ezreal, Dashing; RiftJudge #11563). O dano é da habilidade (Bonus Damage vale).
 const SPEC = {
   prompt: "Kha'Zix: causar dano igual ao meu Might em qual unidade inimiga aqui?",
-  filter: (c: Ctx, o: Obj) => o.controller !== c.p && c.self.zone === 'board' && c.g.bfIndex(c.self) >= 0 && c.g.bfIndex(o) === c.g.bfIndex(c.self),
+  filter: (c: Ctx, o: Obj) => c.g.isEnemy(o, c.p) && c.self.zone === 'board' && c.g.bfIndex(c.self) >= 0 && c.g.bfIndex(o) === c.g.bfIndex(c.self),
 };
 registerCard({
   code: 'UNL-119',

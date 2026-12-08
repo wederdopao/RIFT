@@ -1,5 +1,4 @@
 import { registerCard } from '../../engine/script';
-import { opp } from '../../engine/engine';
 import type { Obj } from '../../engine/types';
 
 // Cada jogador mata uma das próprias unidades.
@@ -12,7 +11,7 @@ registerCard({
     resolve: function* (c) {
       const g = c.g;
       const dead: Obj[] = [];
-      for (const p of [g.active, opp(g.active)]) {
+      for (const p of g.players()) {
         const us = g.units().filter((u) => u.controller === p);
         if (!us.length) continue;
         const [u] = yield* g.chooseObj(p, 'Cull the Weak: qual unidade sua vai morrer?', us);

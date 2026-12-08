@@ -16,7 +16,7 @@ registerCard({
     {
       label: 'Mover uma unidade inimiga',
       optional: 'Mover uma unidade inimiga?',
-      targets: [{ prompt: 'Blast Cone: mover qual unidade inimiga?', filter: (c, o) => o.controller !== c.p }],
+      targets: [{ prompt: 'Blast Cone: mover qual unidade inimiga?', filter: (c, o) => c.g.isEnemy(o, c.p) }],
       choose: function* (c, ids) {
         const g = c.g;
         const u = g.objs[ids[0]?.[0]];
@@ -39,7 +39,7 @@ registerCard({
       on: 'move',
       label: 'Exaurir para atordoar a unidade inimiga movida',
       optional: 'Exaurir Blast Cone para atordoar a unidade inimiga que você moveu?',
-      cond: (c, ev) => ev.mover === c.p && !!ev.unit && ev.unit.controller !== c.p && !c.self.exhausted,
+      cond: (c, ev) => ev.mover === c.p && !!ev.unit && c.g.isEnemy(ev.unit, c.p) && !c.self.exhausted,
       prepare: function* (c) {
         c.data.uid = c.ev!.unit.id;
         c.data.ver = c.ev!.unit.zoneVersion;

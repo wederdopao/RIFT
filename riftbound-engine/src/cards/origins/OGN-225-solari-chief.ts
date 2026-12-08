@@ -6,7 +6,7 @@ registerCard({
   onPlay: [
     {
       label: 'Matar unidade atordoada ou atordoar',
-      targets: [{ prompt: 'Solari Chief: escolha uma unidade inimiga', filter: (c, o) => o.controller !== c.p }],
+      targets: [{ prompt: 'Solari Chief: escolha uma unidade inimiga', filter: (c, o) => c.g.isEnemy(o, c.p) }],
       resolve: function* (c) {
         const u = c.targets[0][0];
         if (!u) return;

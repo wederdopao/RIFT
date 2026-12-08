@@ -7,7 +7,7 @@ import { moveDestinations } from '../helpers';
 // Regra 355.4: o destino do movimento é escolhido ao jogar, logo depois do alvo (gancho `choose`).
 // "Then do this" (errata de 28/10/2025) é um gatilho reflexivo (regra 387): o segundo alvo é escolhido quando ele
 // vai para a pilha, depois do movimento. O dano é causado pelas unidades (regra 417.6.b.3): sem Bonus Damage.
-const enemyFilter = (c: Ctx, o: Obj) => o.controller !== c.p;
+const enemyFilter = (c: Ctx, o: Obj) => c.g.isEnemy(o, c.p);
 
 registerCard({
   code: 'OGN-258',
@@ -42,7 +42,7 @@ registerCard({
         targets: [
           {
             prompt: "Dragon's Rage: escolha outra unidade inimiga no destino",
-            filter: (cc, o) => o.controller !== cc.p && o.id !== u.id && cc.g.locEq(o.loc, dest),
+            filter: (cc, o) => cc.g.isEnemy(o, cc.p) && o.id !== u.id && cc.g.locEq(o.loc, dest),
           },
         ],
         resolve: function* (cc) {

@@ -8,8 +8,8 @@ import type { Obj } from '../../engine/types';
 // campos diferentes, o controlador escolhe qual dos dois afetar; um alvo que saiu do campo de batalha é ilegal.
 const okBf = (c: Ctx, i: number) =>
   (c.hiddenBf === undefined || c.hiddenBf === i) &&
-  c.g.unitsAtBf(i).some((u) => u.controller === c.p) &&
-  c.g.unitsAtBf(i).some((u) => u.controller !== c.p);
+  c.g.unitsAtBf(i).some((u) => c.g.isFriendly(u, c.p)) &&
+  c.g.unitsAtBf(i).some((u) => c.g.isEnemy(u, c.p));
 const resolving = (c: Ctx) => !!c.item && c.g.resolvingItem === c.item;
 const inBf = (c: Ctx, o: Obj) => {
   const i = c.g.bfIndex(o);
@@ -36,8 +36,8 @@ registerCard({
       return true;
     },
     targets: [
-      { prompt: 'Facebreaker: atordoar qual unidade sua?', filter: (c, o) => o.controller === c.p && inBf(c, o) },
-      { prompt: 'Facebreaker: atordoar qual unidade inimiga?', filter: (c, o) => o.controller !== c.p && inBf(c, o) },
+      { prompt: 'Facebreaker: atordoar qual unidade sua?', filter: (c, o) => c.g.isFriendly(o, c.p) && inBf(c, o) },
+      { prompt: 'Facebreaker: atordoar qual unidade inimiga?', filter: (c, o) => c.g.isEnemy(o, c.p) && inBf(c, o) },
     ],
     resolve: function* (c) {
       const g = c.g;

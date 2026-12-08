@@ -9,5 +9,5 @@ import { registerCard } from '../../engine/script';
 registerCard({
   code: 'UNL-120',
   keywords: { ambush: true },
-  ambushBfs: (g, self, p) => g.bfs.map((_, i) => i).filter((i) => g.unitsAtBf(i).some((u) => u.controller !== p)),
+  ambushBfs: (g, self, p) => g.bfs.map((_, i) => i).filter((i) => g.unitsAtBf(i).some((u) => g.isEnemy(u, p))),
 });

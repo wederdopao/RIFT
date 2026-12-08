@@ -16,7 +16,7 @@ registerCard({
         if (ev.unit?.id !== c.self.id) return false;
         const g = c.g;
         const i = g.bfIndex(c.self);
-        return i >= 0 && g.unitsAtBf(i).some((u) => u.controller !== c.p && g.isAlone(u));
+        return i >= 0 && g.unitsAtBf(i).some((u) => c.g.isEnemy(u, c.p) && g.isAlone(u));
       },
       resolve: function* (c) {
         if (c.self.zone === 'board') c.g.giveMight(c.self, 2);

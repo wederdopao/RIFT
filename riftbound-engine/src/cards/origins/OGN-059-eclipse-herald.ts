@@ -7,7 +7,7 @@ registerCard({
     {
       on: 'stun',
       label: 'Preparar e +1 de Might',
-      cond: (c, ev) => ev.player === c.p && !!ev.unit && ev.unit.controller !== c.p,
+      cond: (c, ev) => ev.player === c.p && !!ev.unit && c.g.isEnemy(ev.unit, c.p),
       resolve: function* (c) {
         if (c.self.zone !== 'board') return;
         c.g.ready(c.self);

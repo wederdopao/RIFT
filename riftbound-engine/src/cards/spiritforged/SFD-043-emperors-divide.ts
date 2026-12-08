@@ -8,7 +8,7 @@ import type { Obj } from '../../engine/types';
 // O campo é guardado por execução (c.rep): com [Repeat] dado por efeito (Syndra, Transcendent; Temporal Portal) cada
 // execução faz a própria escolha (820.2.a) e a 2ª não pode apagar a da 1ª.
 const key = (c: Ctx) => `bf${c.rep}`;
-const okUnit = (c: Ctx, o: Obj) => o.controller === c.p && c.g.bfIndex(o) >= 0 && c.g.bfIndex(o) === c.data[key(c)];
+const okUnit = (c: Ctx, o: Obj) => c.g.isFriendly(o, c.p) && c.g.bfIndex(o) >= 0 && c.g.bfIndex(o) === c.data[key(c)];
 registerCard({
   code: 'SFD-043',
   keywords: { hidden: true, action: true },
@@ -19,7 +19,7 @@ registerCard({
       // campos com unidades aliadas (escondida: só aquele campo)
       const bfs = g.bfs
         .map((_, i) => i)
-        .filter((i) => (c.hiddenBf === undefined || i === c.hiddenBf) && g.unitsAtBf(i, c.p).length > 0);
+        .filter((i) => (c.hiddenBf === undefined || i === c.hiddenBf) && g.unitsAtBf(i).some((u) => g.isFriendly(u, c.p)));
       if (!bfs.length) c.data[key(c)] = -1;
       else if (bfs.length === 1) c.data[key(c)] = bfs[0];
       else {
@@ -35,16 +35,18 @@ registerCard({
     },
     targets: [
       {
-        prompt: "Emperor's Divide: quais unidades suas voltam para a base? (qualquer número)",
+        prompt: "Emperor's Divide: quais unidades aliadas voltam para a base? (qualquer número)",
         filter: okUnit,
         min: 0,
         max: 99,
       },
     ],
     resolve: function* (c) {
-      // todas se movem juntas (uma instrução); são aliadas, então a base é a de c.p
-      const us = c.targets[0].filter((u) => u.zone === 'board' && u.controller === c.p);
-      if (us.length) c.g.moveUnits(us, { t: 'base', p: c.p }, c.p);
+      // todas se movem juntas (uma instrução), cada uma para a base do seu controlador (2v2: as do companheiro vão
+      // para a base dele)
+      const us = c.targets[0].filter((u) => u.zone === 'board' && c.g.isFriendly(u, c.p));
+      for (const q of new Set(us.map((u) => u.controller)))
+        c.g.moveUnits(us.filter((u) => u.controller === q), { t: 'base', p: q }, c.p);
     },
   },
 });

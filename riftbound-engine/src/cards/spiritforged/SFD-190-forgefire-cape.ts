@@ -19,7 +19,7 @@ registerCard({
           const g = c.g;
           const where = c.self.zone === 'board' ? c.self.loc : c.ev!.bf !== undefined ? { t: 'bf' as const, i: c.ev!.bf as number } : undefined;
           if (!where) return;
-          for (const u of g.unitsAt(where).filter((x) => x.controller !== c.p)) g.dealDamage(u, 2, c.self);
+          for (const u of g.unitsAt(where).filter((x) => g.isEnemy(x, c.p))) g.dealDamage(u, 2, c.self);
         },
       },
     ],

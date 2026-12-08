@@ -7,7 +7,7 @@ registerCard({
   keywords: { accelerate: true },
   kwMod: (g, self) => {
     if (self.zone !== 'board' || !self.loc) return undefined;
-    const n = g.unitsAt(self.loc).filter((u) => u.controller !== self.controller).length;
+    const n = g.unitsAt(self.loc).filter((u) => g.isEnemy(u, self.controller)).length;
     return n > 0 ? { assault: n } : undefined;
   },
 });

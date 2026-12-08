@@ -15,7 +15,7 @@ registerCard({
       targets: (c) => [
         {
           prompt: 'Volibear: dividir 5 de dano entre quais unidades inimigas aqui?',
-          filter: (cc, o) => o.controller !== cc.p && cc.g.bfIndex(o) >= 0 && cc.g.bfIndex(o) === cc.g.bfIndex(cc.self),
+          filter: (cc, o) => cc.g.isEnemy(o, cc.p) && cc.g.bfIndex(o) >= 0 && cc.g.bfIndex(o) === cc.g.bfIndex(cc.self),
           min: 0, // "quantas quiser" (355.13)
           max: c.g.splitMaxTargets(c.self, 5),
         },

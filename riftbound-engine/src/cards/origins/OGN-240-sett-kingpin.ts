@@ -7,6 +7,6 @@ registerCard({
   mightMod: (g, self) => {
     const i = g.bfIndex(self);
     if (i < 0) return 0;
-    return g.unitsAtBf(i, self.controller).filter((u) => u.buffs > 0).length;
+    return g.unitsAtBf(i).filter((u) => g.isFriendly(u, self.controller) && u.buffs > 0).length;
   },
 });

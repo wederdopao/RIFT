@@ -16,7 +16,7 @@ registerCard({
       on: 'die',
       label: 'Jogar uma ficha Gold exaurida',
       cond: (c, ev) =>
-        !!ev.obj && ev.controller !== c.p && c.g.isUnit(ev.obj) && c.g.bfIndex(c.self) >= 0 && c.self.data?.pykeOnce !== key(c.g.turn, c.self.zoneVersion),
+        !!ev.obj && ev.controller !== undefined && c.g.isOpp(ev.controller, c.p) && c.g.isUnit(ev.obj) && c.g.bfIndex(c.self) >= 0 && c.self.data?.pykeOnce !== key(c.g.turn, c.self.zoneVersion),
       prepare: function* (c) {
         if (c.self.data?.pykeOnce === key(c.g.turn, c.self.zoneVersion)) return false;
         c.self.data = { ...(c.self.data || {}), pykeOnce: key(c.g.turn, c.self.zoneVersion) };

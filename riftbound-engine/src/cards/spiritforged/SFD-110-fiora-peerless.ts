@@ -1,5 +1,4 @@
 import { registerCard } from '../../engine/script';
-import type { P } from '../../engine/types';
 
 // Quando eu ataco ou defendo um contra um, dobre o meu Might neste combate.
 // - Um contra um: eu e a unidade inimiga no mesmo local estamos sozinhas (regra 740.2.b).
@@ -16,7 +15,9 @@ registerCard({
         if (ev.unit?.id !== c.self.id) return false;
         const i = c.g.bfIndex(c.self);
         if (i < 0) return false;
-        return c.g.unitsAtBf(i, c.self.controller).length === 1 && c.g.unitsAtBf(i, (1 - c.self.controller) as P).length === 1;
+        // multijogador: só eu e exatamente uma unidade inimiga no campo
+        const all = c.g.unitsAtBf(i);
+        return all.length === 2 && all.some((u) => u.id !== c.self.id && c.g.isEnemy(u, c.self.controller));
       },
       resolve: function* (c) {
         if (c.self.zone !== 'board') return;

@@ -12,7 +12,7 @@ registerCard({
       const bf = c.targets[0][0];
       if (!bf) return;
       for (const u of g.unitsAtBf(g.bfOf(bf))) {
-        if (u.controller === c.p) g.giveMight(u, 1);
+        if (g.isFriendly(u, c.p)) g.giveMight(u, 1);
         else g.giveMight(u, -1, 'turn', 1);
       }
     },

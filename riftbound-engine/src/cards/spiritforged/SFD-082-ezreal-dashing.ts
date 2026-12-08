@@ -18,7 +18,7 @@ registerCard({
       targets: [
         {
           prompt: 'Ezreal: causar dano igual ao Might dele em qual unidade inimiga aqui?',
-          filter: (c, o) => o.controller !== c.p && c.self.zone === 'board' && c.g.bfIndex(c.self) >= 0 && c.g.bfIndex(o) === c.g.bfIndex(c.self),
+          filter: (c, o) => c.g.isEnemy(o, c.p) && c.self.zone === 'board' && c.g.bfIndex(c.self) >= 0 && c.g.bfIndex(o) === c.g.bfIndex(c.self),
         },
       ],
       resolve: function* (c) {

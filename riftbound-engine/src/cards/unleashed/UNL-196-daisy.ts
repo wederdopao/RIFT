@@ -21,7 +21,7 @@ registerCard({
       targets: [
         {
           prompt: 'Daisy!: atordoar qual unidade inimiga aqui?',
-          filter: (c, o) => o.controller !== c.p && c.g.bfIndex(o) >= 0 && c.g.bfIndex(o) === c.g.bfIndex(c.self),
+          filter: (c, o) => c.g.isEnemy(o, c.p) && c.g.bfIndex(o) >= 0 && c.g.bfIndex(o) === c.g.bfIndex(c.self),
         },
       ],
       resolve: function* (c) {

@@ -12,7 +12,7 @@ registerCard({
       resolve: function* (c) {
         const i = c.g.bfIndex(c.self);
         if (c.self.zone !== 'board' || i < 0) return;
-        const us = c.g.unitsAtBf(i).filter((u) => u.controller !== c.p && u.damage > 0);
+        const us = c.g.unitsAtBf(i).filter((u) => c.g.isEnemy(u, c.p) && u.damage > 0);
         if (!us.length) c.g.say('Warwick: nenhuma unidade inimiga com dano aqui.');
         yield* c.g.killG(us); // "mate todas": uma ação só, mortes simultâneas (370.1.a.2)
       },

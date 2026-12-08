@@ -1,5 +1,4 @@
 import { registerCard } from '../../engine/script';
-import { opp } from '../../engine/engine';
 import type { Obj, P } from '../../engine/types';
 
 // Cada jogador olha as 5 cartas do topo do deck, bane uma delas e recicla o resto. Começando pelo próximo
@@ -15,7 +14,7 @@ registerCard({
     resolve: function* (c) {
       const g = c.g;
       const banished: Partial<Record<P, Obj>> = {};
-      for (const p of [g.active, opp(g.active)] as P[]) {
+      for (const p of g.players()) {
         const ids = yield* g.lookAtTop(p, g.pl[p].mainDeck.slice(0, 5));
         const top = ids.map((id) => g.objs[id]);
         if (!top.length) continue;
@@ -25,7 +24,7 @@ registerCard({
         for (const o of g.rng.shuffle(top.filter((x) => x !== b))) g.recycleCard(o);
       }
       // começando pelo próximo jogador (depois do jogador do turno)
-      for (const p of [opp(g.active), g.active] as P[]) {
+      for (const p of g.players(g.nextPlayer(g.active))) {
         const b = banished[p];
         if (!b || b.zone !== 'banish') continue;
         const cost = { energy: 0, power: g.printedCost(b).power };

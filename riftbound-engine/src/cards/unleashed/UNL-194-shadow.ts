@@ -17,7 +17,7 @@ registerCard({
       targets: [
         {
           prompt: 'Shadow: atordoar qual unidade inimiga atacando aqui?',
-          filter: (c, o) => o.controller !== c.p && o.role === 'attacker' && c.g.bfIndex(c.self) >= 0 && c.g.bfIndex(o) === c.g.bfIndex(c.self),
+          filter: (c, o) => c.g.isEnemy(o, c.p) && o.role === 'attacker' && c.g.bfIndex(c.self) >= 0 && c.g.bfIndex(o) === c.g.bfIndex(c.self),
         },
       ],
       resolve: function* (c) {

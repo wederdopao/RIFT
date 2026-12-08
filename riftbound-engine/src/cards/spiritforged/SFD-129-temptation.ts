@@ -29,7 +29,7 @@ registerCard({
     targets: [
       {
         prompt: 'Temptation: mover qual unidade inimiga?',
-        filter: (c, o) => o.controller !== c.p && dests(c, o).length > 0,
+        filter: (c, o) => c.g.isEnemy(o, c.p) && dests(c, o).length > 0,
       },
     ],
     choose: function* (c, ids) {

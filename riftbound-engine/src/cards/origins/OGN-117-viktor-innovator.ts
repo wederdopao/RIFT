@@ -8,7 +8,7 @@ registerCard({
     {
       on: 'play',
       label: 'Jogar um Recruit na base',
-      cond: (c, ev) => ev.player === c.p && c.g.active !== c.p && !!ev.obj && !ev.obj.token,
+      cond: (c, ev) => ev.player === c.p && c.g.isOpp(c.g.active, c.p) && !!ev.obj && !ev.obj.token,
       resolve: function* (c) {
         yield* c.g.playTokenG('TOK-RECRUIT', c.p, { t: 'base', p: c.p });
       },

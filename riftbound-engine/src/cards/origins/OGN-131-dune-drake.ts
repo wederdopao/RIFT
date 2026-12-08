@@ -12,7 +12,7 @@ registerCard({
         const g = c.g;
         const i = g.bfIndex(c.self);
         if (c.self.zone !== 'board' || i < 0) return;
-        if (g.unitsAtBf(i).some((u) => u.controller !== c.p && !u.exhausted)) g.giveMight(c.self, 2);
+        if (g.unitsAtBf(i).some((u) => g.isEnemy(u, c.p) && !u.exhausted)) g.giveMight(c.self, 2);
         else g.say('Dune Drake: nenhuma unidade inimiga pronta aqui.');
       },
     },

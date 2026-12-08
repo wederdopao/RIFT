@@ -15,7 +15,7 @@ registerCard({
           prompt: 'Janna: mover qual unidade inimiga daqui para a base dela? (opcional)',
           min: 0,
           max: 1,
-          filter: (c, o) => o.controller !== c.p && c.self.zone === 'board' && c.g.locEq(o.loc, c.self.loc),
+          filter: (c, o) => c.g.isEnemy(o, c.p) && c.self.zone === 'board' && c.g.locEq(o.loc, c.self.loc),
         },
       ],
       resolve: function* (c) {
@@ -26,7 +26,7 @@ registerCard({
         for (const u of mine) u.damage = 0;
         if (mine.length) g.say(`Janna cura ${mine.map((u) => g.name(u)).join(', ')}.`, c.p);
         const e = c.targets[0]?.[0];
-        if (e && e.zone === 'board' && e.controller !== c.p && g.locEq(e.loc, here)) g.moveUnits([e], { t: 'base', p: e.controller }, c.p);
+        if (e && e.zone === 'board' && g.isEnemy(e, c.p) && g.locEq(e.loc, here)) g.moveUnits([e], { t: 'base', p: e.controller }, c.p);
       },
     },
   ],

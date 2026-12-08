@@ -7,11 +7,12 @@ registerCard({
   spell: {
     label: 'Stand United',
     alwaysResolve: true, // o bônus dos Buffs vale mesmo com o alvo ilegal (regra 359.3.e.5)
-    targets: [{ prompt: 'Stand United: Buff em qual unidade sua?', filter: (c, o) => o.controller === c.p }],
+    targets: [{ prompt: 'Stand United: Buff em qual unidade sua?', filter: (c, o) => c.g.isFriendly(o, c.p) }],
     resolve: function* (c) {
       const u = c.targets[0][0];
       if (u) c.g.buff(u, c.p);
-      c.g.addEffect({ player: c.p, buffBonus: 1, until: 'turn' });
+      // "friendly units": no 2v2 vale também para as unidades do companheiro
+      for (const q of [c.p, ...c.g.teammates(c.p)]) c.g.addEffect({ player: q, buffBonus: 1, until: 'turn' });
       c.g.say(`Neste turno, os Buffs de ${c.g.pname(c.p)} valem +2.`, c.p);
     },
   },

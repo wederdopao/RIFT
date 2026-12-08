@@ -7,7 +7,7 @@ registerCard({
     {
       on: 'attack',
       label: '-1 de Might no atacante',
-      cond: (c, ev) => !!ev.unit && ev.unit.controller !== c.p && c.g.bfs[ev.bf]?.controller === c.p,
+      cond: (c, ev) => !!ev.unit && c.g.isEnemy(ev.unit, c.p) && c.g.bfs[ev.bf]?.controller === c.p,
       resolve: function* (c) {
         const u = c.ev!.unit;
         if (u.zone === 'board') c.g.giveMight(u, -1, 'turn', 1);

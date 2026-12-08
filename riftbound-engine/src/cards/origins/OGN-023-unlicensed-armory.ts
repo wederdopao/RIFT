@@ -15,7 +15,7 @@ registerCard({
         const d = yield* c.g.discard(c.p, 1, 'Unlicensed Armory: descarte 1');
         return d.length > 0;
       },
-      targets: [{ prompt: 'Unlicensed Armory: proteger qual unidade sua?', filter: (c, o) => o.controller === c.p }],
+      targets: [{ prompt: 'Unlicensed Armory: proteger qual unidade sua?', filter: (c, o) => c.g.isFriendly(o, c.p) }],
       resolve: function* (c) {
         const u = c.targets[0][0];
         if (!u || u.zone !== 'board') return;

@@ -14,14 +14,14 @@ registerCard({
   equipExtra: {
     label: 'matar uma unidade aliada',
     canPay: (g, gear, p) => {
-      const us = g.units().filter((u) => u.controller === p);
+      const us = g.units().filter((u) => g.isFriendly(u, p));
       return us.length >= 2 || us.some((u) => g.deathReps(u).length > 0);
     },
     pay: function* (c) {
       const g = c.g;
       const target = c.data.equipUnit ? g.objs[c.data.equipUnit] : undefined;
       const ver = target?.zoneVersion;
-      const us = g.units().filter((u) => u.controller === c.p);
+      const us = g.units().filter((u) => g.isFriendly(u, c.p)); // 2v2: inclui as do companheiro
       if (!us.length) return false;
       const [victim] = yield* g.chooseObj(c.p, 'Blade of the Ruined King: matar qual unidade aliada (custo do Equip)?', us);
       yield* g.killG(victim, 'é sacrificada');

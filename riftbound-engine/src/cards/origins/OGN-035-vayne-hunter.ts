@@ -6,7 +6,7 @@ import { E } from '../helpers';
 registerCard({
   code: 'OGN-035',
   keywords: { assault: 3 },
-  entersReady: (g, self) => g.bfs.some((b) => b.controller !== null && b.controller !== self.controller),
+  entersReady: (g, self) => g.bfs.some((b) => b.controller !== null && g.isOpp(b.controller, self.controller)),
   triggers: [
     {
       on: 'conquer',

@@ -9,7 +9,7 @@ registerCard({
   auras: [
     {
       playKeywords: (g, src, card, p) =>
-        src.zone === 'board' && src.controller === p && g.isUnit(card) && card.zone !== 'hand' ? { accelerate: true } : undefined,
+        src.zone === 'board' && !g.isOpp(src.controller, p) && g.isUnit(card) && card.zone !== 'hand' ? { accelerate: true } : undefined,
     },
   ],
 });

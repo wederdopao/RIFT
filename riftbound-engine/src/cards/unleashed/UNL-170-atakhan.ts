@@ -22,7 +22,7 @@ const reduce = (cost: Cost, cut: { e: number; p: number }): Cost => {
   }
   return { energy: Math.max(0, cost.energy - cut.e), power };
 };
-const mine = (g: Engine, p: P) => g.units().filter((u) => u.controller === p);
+const mine = (g: Engine, p: P) => g.units().filter((u) => g.isFriendly(u, p)); // "friendly": no 2v2, inclui o companheiro
 registerCard({
   code: 'UNL-170',
   keywords: { ganking: true },

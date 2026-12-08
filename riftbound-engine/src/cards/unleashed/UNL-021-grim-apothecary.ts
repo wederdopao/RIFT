@@ -15,7 +15,7 @@ registerCard({
       targets: [
         {
           prompt: 'Grim Apothecary: devolver qual unidade sua num campo à mão do dono?',
-          filter: (c, o) => o.controller === c.p && c.g.bfIndex(o) >= 0,
+          filter: (c, o) => c.g.isFriendly(o, c.p) && c.g.bfIndex(o) >= 0,
         },
       ],
       resolve: function* (c) {

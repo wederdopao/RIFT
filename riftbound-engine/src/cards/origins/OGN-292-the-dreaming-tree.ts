@@ -18,7 +18,7 @@ registerCard({
         const o = ev.obj;
         const by = ev.by as P;
         if (!o || !ev.source || o.zone !== 'board' || !g.isUnit(o)) return false;
-        if (g.kind(ev.source) !== 'spell' || o.controller !== by || g.bfIndex(o) !== bfIdx(c)) return false;
+        if (g.kind(ev.source) !== 'spell' || !g.isFriendly(o, by) || g.bfIndex(o) !== bfIdx(c)) return false;
         // "pela primeira vez no turno", por jogador: marca já ao disparar (um spell pode escolher 2 unidades aqui)
         const d = (c.self.data ||= {});
         const seen: Record<string, number> = (d.dreamTurn ||= {});

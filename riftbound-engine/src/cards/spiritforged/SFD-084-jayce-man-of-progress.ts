@@ -12,7 +12,7 @@ registerCard({
     {
       label: 'Matar um gear seu para jogar um gear sem pagar energia',
       optional: 'matar um gear seu?',
-      targets: [{ prompt: 'Jayce: matar qual gear seu?', kind: 'gear', filter: (c, o) => o.controller === c.p }],
+      targets: [{ prompt: 'Jayce: matar qual gear aliado?', kind: 'gear', filter: (c, o) => c.g.isFriendly(o, c.p) }],
       resolve: function* (c) {
         const gear = c.targets[0][0];
         if (!gear) return;

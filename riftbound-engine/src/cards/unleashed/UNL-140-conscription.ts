@@ -25,7 +25,7 @@ registerCard({
       {
         prompt: 'Conscription: assumir o controle de qual unidade inimiga num campo?',
         filter: (c, o) =>
-          o.controller !== c.p && c.g.bfIndex(o) >= 0 && (!!c.data.paid || c.g.might(o) <= 3 || (!c.data.decided && c.g.canSpendXp(c.p, 5))),
+          c.g.isEnemy(o, c.p) && c.g.bfIndex(o) >= 0 && (!!c.data.paid || c.g.might(o) <= 3 || (!c.data.decided && c.g.canSpendXp(c.p, 5))),
       },
     ],
     resolve: function* (c) {

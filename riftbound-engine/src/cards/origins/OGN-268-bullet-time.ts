@@ -26,7 +26,7 @@ registerCard({
       const n = Number(k);
       if (!n) return;
       yield* g.payG(c.p, powerCost(n));
-      for (const u of g.unitsAtBf(g.bfOf(bf)).filter((x) => x.controller !== c.p)) g.dealDamage(u, n, c.self);
+      for (const u of g.unitsAtBf(g.bfOf(bf)).filter((x) => g.isEnemy(x, c.p))) g.dealDamage(u, n, c.self);
     },
   },
 });

@@ -9,7 +9,7 @@ registerCard({
   onPlay: [
     {
       label: 'Buff numa unidade aliada',
-      targets: [{ prompt: "Spirit's Refuge: Buff em qual unidade sua?", filter: (c, o) => o.controller === c.p }],
+      targets: [{ prompt: "Spirit's Refuge: Buff em qual unidade sua?", filter: (c, o) => c.g.isFriendly(o, c.p) }],
       resolve: function* (c) {
         const u = c.targets[0][0];
         if (u) c.g.buff(u, c.p);
@@ -19,10 +19,10 @@ registerCard({
   auras: [
     {
       keywords: (g, src, t) => {
-        if (busy || src.zone !== 'board' || t.zone !== 'board' || !g.isUnit(t) || t.controller !== src.controller || t.buffs <= 0)
+        if (busy || src.zone !== 'board' || t.zone !== 'board' || !g.isUnit(t) || !g.isFriendly(t, src.controller) || t.buffs <= 0)
           return undefined;
         // várias cópias não somam: só a primeira concede
-        const first = g.board().find((o) => o.code === 'OGN-063' && o.controller === src.controller);
+        const first = g.board().find((o) => o.code === 'OGN-063' && g.isFriendly(t, o.controller));
         if (first && first.id !== src.id) return undefined;
         busy = true;
         try {

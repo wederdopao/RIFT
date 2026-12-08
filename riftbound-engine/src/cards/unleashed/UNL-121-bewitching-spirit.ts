@@ -11,7 +11,7 @@ registerCard({
       label: 'Um jogador escolhido descarta 1',
       prepare: function* (c) {
         const g = c.g;
-        const opts = ([0, 1] as P[]).map((p) => ({ id: String(p), label: g.pname(p) + (p === c.p ? ' (você)' : '') }));
+        const opts = g.players(c.p).map((p) => ({ id: String(p), label: g.pname(p) + (p === c.p ? ' (você)' : '') }));
         const [k] = yield* g.ask(c.p, 'choose', 'Bewitching Spirit: qual jogador descarta 1?', opts);
         c.data.who = Number(k) as P;
         return true;

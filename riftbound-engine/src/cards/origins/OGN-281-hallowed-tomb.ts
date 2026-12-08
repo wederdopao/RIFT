@@ -25,7 +25,7 @@ registerCard({
   // guarda qual carta é a campeã escolhida de cada jogador (para saber o nome dela)
   bfSetup: (g, self) => {
     // (UNL) trocado de volta depois de substituído (438.7): mantém as campeãs guardadas no começo da partida
-    self.data = { ...(self.data || {}), champs: self.data?.champs ?? [g.pl[0].champion, g.pl[1].champion] };
+    self.data = { ...(self.data || {}), champs: self.data?.champs ?? g.allP.map((q) => g.pl[q].champion) };
   },
   triggers: [
     {

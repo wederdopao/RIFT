@@ -7,8 +7,11 @@ registerCard({
     {
       costMod: (g, src, card, p) => {
         const i = g.bfOf(src);
-        if (i < 0 || g.bfs[i].controller !== p || !g.isGear(card) || card.token) return 0;
-        const gearBefore = g.pl[p].played.some((id) => id !== card.id && g.objs[id] && g.isGear(g.objs[id]) && !g.objs[id].token);
+        const ctl = i >= 0 ? g.bfs[i].controller : null;
+        if (ctl === null || g.isOpp(ctl, p) || !g.isGear(card) || card.token) return 0;
+        // "aliado": no 2v2 conta também o gear que o companheiro jogou neste turno
+        const gearBefore = [p, ...g.teammates(p)].some((q) =>
+          g.pl[q].played.some((id) => id !== card.id && g.objs[id] && g.isGear(g.objs[id]) && !g.objs[id].token));
         return gearBefore ? 0 : -1;
       },
     },

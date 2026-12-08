@@ -8,7 +8,7 @@ registerCard({
     {
       label: 'Ganhar 1 XP por unidade aliada',
       resolve: function* (c) {
-        const n = c.g.units().filter((u) => u.controller === c.p).length;
+        const n = c.g.units().filter((u) => c.g.isFriendly(u, c.p)).length;
         if (n) c.g.gainXp(c.p, n, c.self);
       },
     },

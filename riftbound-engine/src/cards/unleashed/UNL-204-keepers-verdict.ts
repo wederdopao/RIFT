@@ -8,7 +8,7 @@ registerCard({
   keywords: { action: true },
   spell: {
     label: "Keeper's Verdict",
-    targets: [{ prompt: "Keeper's Verdict: escolha uma unidade inimiga num campo", filter: (c, o) => o.controller !== c.p && c.g.bfIndex(o) >= 0 }],
+    targets: [{ prompt: "Keeper's Verdict: escolha uma unidade inimiga num campo", filter: (c, o) => c.g.isEnemy(o, c.p) && c.g.bfIndex(o) >= 0 }],
     resolve: function* (c) {
       const g = c.g;
       const u = c.targets[0][0];

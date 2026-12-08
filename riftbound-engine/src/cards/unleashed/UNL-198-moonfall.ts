@@ -25,7 +25,7 @@ registerCard({
         filter: (c, o) => {
           const b = c.targets[0]?.[0];
           const i = b ? c.g.bfOf(b) : -1;
-          return o.controller !== c.p && i >= 0 && c.g.bfIndex(o) !== i;
+          return c.g.isEnemy(o, c.p) && i >= 0 && c.g.bfIndex(o) !== i;
         },
       },
     ],
@@ -37,7 +37,7 @@ registerCard({
       if (i < 0) return;
       const u = c.targets[1]?.[0];
       if (u && u.zone === 'board' && (yield* g.yesNo(c.p, `Moonfall: mover ${g.describe(u)} para ${g.name(b!)}?`))) g.moveUnits([u], { t: 'bf', i }, c.p);
-      for (const e of g.unitsAtBf(i).filter((x) => x.controller !== c.p)) g.giveMight(e, -2);
+      for (const e of g.unitsAtBf(i).filter((x) => g.isEnemy(x, c.p))) g.giveMight(e, -2);
     },
   },
 });

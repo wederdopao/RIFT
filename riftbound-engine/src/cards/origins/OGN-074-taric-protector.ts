@@ -7,7 +7,7 @@ registerCard({
   auras: [
     {
       keywords: (g, src, t) =>
-        src.zone === 'board' && t.zone === 'board' && t.id !== src.id && t.controller === src.controller &&
+        src.zone === 'board' && t.zone === 'board' && t.id !== src.id && g.isFriendly(t, src.controller) &&
         g.isUnit(t) && g.locEq(t.loc, src.loc)
           ? { shield: 1 }
           : undefined,

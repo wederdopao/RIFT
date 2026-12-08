@@ -24,7 +24,7 @@ registerCard({
           targets: [
             {
               prompt: `Iascylla: mover qual unidade inimiga para ${g.name(g.bfs[bf].objId)}?`,
-              filter: (cc, o) => o.controller !== cc.p && cc.g.bfIndex(o) !== bf,
+              filter: (cc, o) => cc.g.isEnemy(o, cc.p) && cc.g.bfIndex(o) !== bf,
             },
           ],
           resolve: function* (cc) {

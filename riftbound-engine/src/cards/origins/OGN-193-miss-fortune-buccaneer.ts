@@ -4,5 +4,5 @@ import { registerCard } from '../../engine/script';
 registerCard({
   code: 'OGN-193',
   playToOpen: true,
-  auras: [{ playToOpen: (g, src, unit, p) => src.zone === 'board' && src.controller === p }],
+  auras: [{ playToOpen: (g, src, unit, p) => src.zone === 'board' && !g.isOpp(src.controller, p) }],
 });

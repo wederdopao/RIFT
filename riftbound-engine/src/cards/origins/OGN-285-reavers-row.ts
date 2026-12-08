@@ -13,7 +13,7 @@ registerCard({
       targets: [
         {
           prompt: 'Qual unidade sua volta para a base?',
-          filter: (c, o) => o.controller === c.p && c.g.bfIndex(o) === bfIdx(c),
+          filter: (c, o) => c.g.isFriendly(o, c.p) && c.g.bfIndex(o) === bfIdx(c),
         },
       ],
       resolve: function* (c) {

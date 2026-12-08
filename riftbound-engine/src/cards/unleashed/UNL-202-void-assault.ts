@@ -12,8 +12,8 @@ registerCard({
   spell: {
     label: 'Void Assault',
     targets: [
-      { prompt: 'Void Assault: mover qual unidade aliada?', filter: (c, o) => o.controller === c.p },
-      { prompt: 'Void Assault: depois mover qual unidade inimiga?', filter: (c, o) => o.controller !== c.p },
+      { prompt: 'Void Assault: mover qual unidade aliada?', filter: (c, o) => c.g.isFriendly(o, c.p) },
+      { prompt: 'Void Assault: depois mover qual unidade inimiga?', filter: (c, o) => c.g.isEnemy(o, c.p) },
     ],
     choose: function* (c, ids) {
       const g = c.g;

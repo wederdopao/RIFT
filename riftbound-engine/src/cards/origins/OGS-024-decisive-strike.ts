@@ -6,7 +6,7 @@ registerCard({
   spell: {
     label: 'Decisive Strike',
     resolve: function* (c) {
-      for (const u of c.g.units().filter((x) => x.controller === c.p)) c.g.giveMight(u, 2);
+      for (const u of c.g.units().filter((x) => c.g.isFriendly(x, c.p))) c.g.giveMight(u, 2);
     },
   },
 });

@@ -22,7 +22,7 @@ registerCard({
       on: 'conquer',
       label: 'Buff numa unidade aliada',
       cond: (c, ev) => ev.player === c.p && (ev.units || []).includes(c.self.id),
-      targets: [{ prompt: 'Red Brambleback: dar Buff a qual unidade sua?', filter: (c, o) => o.controller === c.p }],
+      targets: [{ prompt: 'Red Brambleback: dar Buff a qual unidade sua?', filter: (c, o) => c.g.isFriendly(o, c.p) }],
       resolve: function* (c) {
         const u = c.targets[0][0];
         if (u) c.g.buff(u, c.p);

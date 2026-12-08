@@ -3,7 +3,7 @@ import { registerCard } from '../../engine/script';
 registerCard({
   code: 'OGN-047',
   keywords: { action: true },
-  selfCostMod: (g, self, p) => (g.pl[1 - p].points >= g.cfg.victoryScore - 3 ? -2 : 0),
+  selfCostMod: (g, self, p) => (g.opponents(p).some((q) => g.pl[q].points >= g.cfg.victoryScore - 3) ? -2 : 0),
   spell: {
     label: 'Find Your Center',
     resolve: function* (c) {

@@ -1,5 +1,4 @@
 import { registerCard } from '../../engine/script';
-import { opp } from '../../engine/engine';
 import type { Obj } from '../../engine/types';
 import { xpOptionalCost } from '../helpers';
 
@@ -20,7 +19,7 @@ registerCard({
         const g = c.g;
         const paid = !!c.ev?.data?.paidXp;
         const dead: Obj[] = [];
-        for (const p of [g.active, opp(g.active)]) {
+        for (const p of g.players()) {
           if (p === c.p && paid) continue;
           const us = g.units().filter((u) => u.controller === p);
           if (!us.length) continue;

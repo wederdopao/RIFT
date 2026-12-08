@@ -10,7 +10,7 @@ registerCard({
     {
       on: 'die',
       label: '+2 de Might neste turno',
-      cond: (c, ev) => !!ev.obj && ev.obj.id !== c.self.id && ev.controller === c.p && c.g.isUnit(ev.obj),
+      cond: (c, ev) => !!ev.obj && ev.obj.id !== c.self.id && ev.controller !== undefined && !c.g.isOpp(ev.controller, c.p) && c.g.isUnit(ev.obj),
       resolve: function* (c) {
         if (c.self.zone === 'board') c.g.giveMight(c.self, 2);
       },

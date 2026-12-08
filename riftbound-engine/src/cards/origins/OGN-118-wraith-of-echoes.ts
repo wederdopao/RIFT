@@ -12,8 +12,13 @@ registerCard({
       on: 'die',
       label: 'Comprar 1 (primeira unidade aliada morta no turno)',
       cond: (c, ev) => {
-        if (ev.controller !== c.p || !ev.obj || ev.obj.id === c.self.id || !c.g.isUnit(ev.obj)) return false;
+        if (c.g.isOpp(ev.controller, c.p) || !ev.obj || ev.obj.id === c.self.id || !c.g.isUnit(ev.obj)) return false;
         if ((ev.priorDeaths ?? 0) > 0) return false; // outra unidade aliada já tinha morrido neste turno
+        // 2v2: mortes anteriores do companheiro também contam (fora as do mesmo lote, que já estão somadas)
+        for (const q of c.g.teammates(c.p).concat(c.p).filter((q) => q !== ev.controller)) {
+          const batch = (ev.dying || []).filter((d: any) => d.unit && d.controller === q).length;
+          if ((c.g.pl[q].unitDeaths || 0) - batch > 0) return false;
+        }
         const d = (c.self.data ||= {});
         if (d.wraithTurn === c.g.turn) return false; // já disparou por uma das mortes simultâneas
         d.wraithTurn = c.g.turn;

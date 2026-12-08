@@ -10,7 +10,7 @@ registerCard({
   auras: [
     {
       noCombatDamage: (g, src, u) =>
-        u.controller !== src.controller && u.id !== src.id && g.bfIndex(src) >= 0 && g.locEq(u.loc, src.loc) && g.might(u) < g.might(src),
+        g.isEnemy(u, src.controller) && u.id !== src.id && g.bfIndex(src) >= 0 && g.locEq(u.loc, src.loc) && g.might(u) < g.might(src),
     },
   ],
   triggers: [

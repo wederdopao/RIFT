@@ -23,14 +23,14 @@ const spec = (k: number): TargetSpec => ({
   min: 0,
   max: 1,
   // na resolução (c.item existe) cada alvo só precisa continuar sendo unidade inimiga; o grupo é conferido no resolve
-  filter: (c, o) => o.controller !== c.p && (!!c.item || groupOk(c, o)),
+  filter: (c, o) => c.g.isEnemy(o, c.p) && (!!c.item || groupOk(c, o)),
 });
 registerCard({
   code: 'UNL-054',
   spell: {
     label: 'Tricksy Tentacles',
     targets: (c) => {
-      const n = c.item ? c.item.targetIds.length : c.g.units().filter((u) => u.controller !== c.p).length;
+      const n = c.item ? c.item.targetIds.length : c.g.units().filter((u) => c.g.isEnemy(u, c.p)).length;
       return Array.from({ length: Math.max(1, n) }, (_, k) => spec(k));
     },
     choose: function* (c, ids) {

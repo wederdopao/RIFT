@@ -15,7 +15,7 @@ registerCard({
       on: 'stun',
       label: 'Mover-me para o campo da unidade atordoada',
       optional: 'mover Vex, Mocking para o campo da unidade inimiga atordoada?',
-      cond: (c, ev) => ev.player === c.p && !!ev.unit && ev.unit.controller !== c.p && ev.bf !== undefined && ev.bf >= 0,
+      cond: (c, ev) => ev.player === c.p && !!ev.unit && c.g.isEnemy(ev.unit, c.p) && ev.bf !== undefined && ev.bf >= 0,
       possible: (c) => {
         const g = c.g;
         const to = { t: 'bf' as const, i: c.ev!.bf as number };

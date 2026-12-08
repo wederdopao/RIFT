@@ -7,7 +7,7 @@ registerCard({
   onPlay: [
     {
       label: 'Matar uma unidade inimiga com 3 de Might ou menos',
-      targets: [{ prompt: 'Sandshifter: matar qual unidade inimiga (3 de Might ou menos)?', filter: (c, o) => o.controller !== c.p && c.g.might(o) <= 3 }],
+      targets: [{ prompt: 'Sandshifter: matar qual unidade inimiga (3 de Might ou menos)?', filter: (c, o) => c.g.isEnemy(o, c.p) && c.g.might(o) <= 3 }],
       resolve: function* (c) {
         const u = c.targets[0][0];
         if (u) yield* c.g.killG(u);

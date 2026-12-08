@@ -6,7 +6,7 @@ registerCard({
   keywords: { reaction: true },
   spell: {
     label: 'Shakedown',
-    targets: [{ prompt: 'Shakedown: qual unidade inimiga?', filter: (c, o) => o.controller !== c.p }],
+    targets: [{ prompt: 'Shakedown: qual unidade inimiga?', filter: (c, o) => c.g.isEnemy(o, c.p) }],
     resolve: function* (c) {
       const g = c.g;
       const u = c.targets[0][0];

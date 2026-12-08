@@ -15,7 +15,7 @@ registerCard({
       on: 'chosen',
       label: 'Pagar [1] e exaurir para comprar 1',
       optional: 'Pagar [1] e exaurir Spirit Wheel para comprar 1?',
-      cond: (c, ev) => ev.by === c.p && !!ev.obj && ev.obj.zone === 'board' && c.g.isUnit(ev.obj) && ev.obj.controller === c.p && !c.self.exhausted,
+      cond: (c, ev) => ev.by === c.p && !!ev.obj && ev.obj.zone === 'board' && c.g.isUnit(ev.obj) && c.g.isFriendly(ev.obj, c.p) && !c.self.exhausted,
       extraCost: function* (c) {
         const g = c.g;
         if (c.self.exhausted || c.self.zone !== 'board') return false;

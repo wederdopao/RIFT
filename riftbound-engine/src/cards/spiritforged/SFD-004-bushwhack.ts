@@ -9,8 +9,9 @@ registerCard({
     label: 'Bushwhack',
     resolve: function* (c) {
       const g = c.g;
-      g.addEffect({ player: c.p, flag: 'unitsEnterReady', until: 'turn' });
-      g.say(`Neste turno, as unidades de ${g.pname(c.p)} entram prontas.`, c.p);
+      // "aliadas": no 2v2 vale também para as unidades do companheiro
+      for (const q of [c.p, ...g.teammates(c.p)]) g.addEffect({ player: q, flag: 'unitsEnterReady', until: 'turn' });
+      g.say(`Neste turno, as unidades aliadas de ${g.pname(c.p)} entram prontas.`, c.p);
       g.createToken('TOK-GOLD', c.p, { t: 'base', p: c.p }, false);
     },
   },

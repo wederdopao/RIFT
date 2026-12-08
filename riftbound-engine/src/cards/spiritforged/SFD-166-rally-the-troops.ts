@@ -16,7 +16,7 @@ registerCard({
         on: 'play',
         once: false,
         untilTurn: g.turn,
-        cond: (cc, ev) => !!ev.obj && !ev.spell && cc.g.isUnit(ev.obj) && ev.obj.controller === cc.p,
+        cond: (cc, ev) => !!ev.obj && !ev.spell && cc.g.isUnit(ev.obj) && cc.g.isFriendly(ev.obj, cc.p),
         ability: {
           label: 'Rally the Troops: Buff na unidade jogada',
           resolve: function* (cc) {

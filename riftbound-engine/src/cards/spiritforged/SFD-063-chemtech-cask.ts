@@ -11,7 +11,7 @@ registerCard({
       on: 'play',
       label: 'Exaurir para jogar uma ficha de Gold',
       optional: 'exaurir esta carta para jogar uma ficha de Gold exaurida?',
-      cond: (c, ev) => !!ev.spell && ev.player === c.p && c.g.active !== c.p && !c.self.exhausted,
+      cond: (c, ev) => !!ev.spell && ev.player === c.p && c.g.isOpp(c.g.active, c.p) && !c.self.exhausted,
       canPayExtra: (c) => !c.self.exhausted,
       extraCost: function* (c) {
         if (c.self.zone !== 'board' || c.self.exhausted) return false;

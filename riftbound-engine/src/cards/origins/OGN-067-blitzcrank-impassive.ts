@@ -14,7 +14,7 @@ registerCard({
       targets: [
         {
           prompt: 'Blitzcrank: mover qual unidade inimiga para cá?',
-          filter: (c, o) => o.controller !== c.p && c.g.bfIndex(o) !== c.g.bfIndex(c.self),
+          filter: (c, o) => c.g.isEnemy(o, c.p) && c.g.bfIndex(o) !== c.g.bfIndex(c.self),
         },
       ],
       resolve: function* (c) {

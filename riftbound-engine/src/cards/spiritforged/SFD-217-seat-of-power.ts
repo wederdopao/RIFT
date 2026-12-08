@@ -12,7 +12,7 @@ registerCard({
       resolve: function* (c) {
         const g = c.g;
         const here = bfIdx(c);
-        const n = g.bfs.filter((b, i) => i !== here && b.controller === c.p).length;
+        const n = g.bfs.filter((b, i) => i !== here && b.controller !== null && !g.isOpp(b.controller, c.p)).length; // você ou aliados
         if (n) yield* g.draw(c.p, n);
         else g.say(`${g.pname(c.p)} não controla outros campos.`, c.p);
       },

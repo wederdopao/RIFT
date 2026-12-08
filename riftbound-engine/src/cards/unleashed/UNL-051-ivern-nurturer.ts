@@ -10,7 +10,7 @@ import { lookRevealUnit } from './UNL-032-double-trouble';
 const PETS = ['Bird', 'Cat', 'Dog', 'Poro'];
 const BUFF: AbilityDef = {
   label: 'Buff numa unidade aliada',
-  targets: [{ prompt: 'Ivern, Nurturer: dar Buff a qual unidade aliada?', filter: (c, o) => o.controller === c.p }],
+  targets: [{ prompt: 'Ivern, Nurturer: dar Buff a qual unidade aliada?', filter: (c, o) => c.g.isFriendly(o, c.p) }],
   resolve: function* (c) {
     const u = c.targets[0][0];
     if (u) c.g.buff(u, c.p);

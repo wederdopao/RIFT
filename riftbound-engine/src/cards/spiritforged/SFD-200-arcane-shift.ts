@@ -12,8 +12,8 @@ registerCard({
   spell: {
     label: 'Arcane Shift',
     targets: [
-      { prompt: 'Arcane Shift: banir qual unidade aliada?', filter: (c, o) => o.controller === c.p },
-      { prompt: 'Arcane Shift: 3 de dano em qual unidade inimiga num campo?', filter: (c, o) => o.controller !== c.p && atBf(c, o) },
+      { prompt: 'Arcane Shift: banir qual unidade aliada?', filter: (c, o) => c.g.isFriendly(o, c.p) },
+      { prompt: 'Arcane Shift: 3 de dano em qual unidade inimiga num campo?', filter: (c, o) => c.g.isEnemy(o, c.p) && atBf(c, o) },
     ],
     alwaysResolve: true,
     resolve: function* (c) {

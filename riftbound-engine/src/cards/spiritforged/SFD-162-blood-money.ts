@@ -21,7 +21,7 @@ registerCard({
       const g = c.g;
       const u: Obj | undefined = c.targets[0][0];
       if (!u) return;
-      const enemy = u.controller !== c.p;
+      const enemy = g.isEnemy(u, c.p);
       yield* g.killG(u);
       for (let k = 0; k < (enemy ? 1 : 2); k++) g.createToken('TOK-GOLD', c.p, { t: 'base', p: c.p }, false);
     },

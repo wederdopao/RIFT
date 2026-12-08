@@ -20,7 +20,7 @@ registerCard({
   auras: [
     {
       might: (g, src, t) =>
-        src.zone === 'board' && t.id !== src.id && t.controller === src.controller && g.isUnit(t) && g.locEq(t.loc, src.loc) ? 1 : 0,
+        src.zone === 'board' && t.id !== src.id && g.isFriendly(t, src.controller) && g.isUnit(t) && g.locEq(t.loc, src.loc) ? 1 : 0,
     },
   ],
 });

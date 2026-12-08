@@ -20,10 +20,10 @@ registerCard({
   },
   auras: [
     {
-      might: (g, src, t) => (t.id !== src.id && t.controller === src.controller && g.isUnit(t) && src.zone === 'board' ? 2 : 0),
+      might: (g, src, t) => (t.id !== src.id && g.isFriendly(t, src.controller) && g.isUnit(t) && src.zone === 'board' ? 2 : 0),
     },
     {
-      cantBeChosen: (g, src, target, by) => target.id === src.id && src.zone === 'board' && by !== src.controller,
+      cantBeChosen: (g, src, target, by) => target.id === src.id && src.zone === 'board' && g.isOpp(by, src.controller),
     },
   ],
 });

@@ -13,7 +13,7 @@ registerCard({
   repeat: E(2),
   spell: {
     label: 'Bonds of Strength',
-    targets: [{ prompt: 'Bonds of Strength: duas unidades aliadas (+1 de Might neste turno)', filter: (c, o) => o.controller === c.p, min: 2, max: 2 }],
+    targets: [{ prompt: 'Bonds of Strength: duas unidades aliadas (+1 de Might neste turno)', filter: (c, o) => c.g.isFriendly(o, c.p), min: 2, max: 2 }],
     resolve: function* (c) {
       for (const u of c.targets[0]) c.g.giveMight(u, 1);
     },

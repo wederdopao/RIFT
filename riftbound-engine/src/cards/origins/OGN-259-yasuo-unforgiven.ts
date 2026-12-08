@@ -4,7 +4,7 @@ import type { Loc, Obj } from '../../engine/types';
 import { E } from '../helpers';
 // Lenda: [2], [Tap]: mova uma unidade aliada para a base dela ou da base dela para um campo de batalha.
 // Regra 355.4: o destino é escolhido ao ativar, logo depois do alvo (gancho `choose`).
-const friendly = (c: Ctx, o: Obj) => o.controller === c.p;
+const friendly = (c: Ctx, o: Obj) => c.g.isFriendly(o, c.p);
 
 registerCard({
   code: 'OGN-259',

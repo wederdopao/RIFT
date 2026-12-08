@@ -18,10 +18,10 @@ registerCard({
       const f = c.targets?.[0]?.[0];
       const n = f ? Math.max(0, c.g.might(f)) : 99;
       return [
-        { prompt: 'Alpha Strike: qual unidade aliada causa o dano?', filter: (cc, o) => o.controller === cc.p },
+        { prompt: 'Alpha Strike: qual unidade aliada causa o dano?', filter: (cc, o) => cc.g.isFriendly(o, cc.p) },
         {
           prompt: `Alpha Strike: dividir ${f ? n : 'o'} dano entre quais unidades inimigas nos campos?`,
-          filter: (cc, o) => o.controller !== cc.p && cc.g.bfIndex(o) >= 0,
+          filter: (cc, o) => cc.g.isEnemy(o, cc.p) && cc.g.bfIndex(o) >= 0,
           min: n >= 1 ? 1 : 0,
           max: n,
         },

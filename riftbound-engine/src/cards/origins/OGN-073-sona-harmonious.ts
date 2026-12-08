@@ -15,7 +15,7 @@ registerCard({
         {
           prompt: 'Sona: preparar quais runas suas (até 4)?',
           kind: 'rune',
-          filter: (c, o) => o.controller === c.p,
+          filter: (c, o) => c.g.isFriendly(o, c.p),
           min: 0,
           max: 4,
         },

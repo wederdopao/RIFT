@@ -13,7 +13,7 @@ registerCard({
   repeat: E(2),
   spell: {
     label: 'Existential Dread',
-    targets: [{ prompt: 'Existential Dread: qual unidade inimiga atacante?', filter: (c, o) => o.controller !== c.p && o.role === 'attacker' }],
+    targets: [{ prompt: 'Existential Dread: qual unidade inimiga atacante?', filter: (c, o) => c.g.isEnemy(o, c.p) && o.role === 'attacker' }],
     resolve: function* (c) {
       const g = c.g;
       const u = c.targets[0][0];

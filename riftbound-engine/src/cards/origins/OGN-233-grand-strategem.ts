@@ -7,7 +7,7 @@ registerCard({
   spell: {
     label: 'Grand Strategem',
     resolve: function* (c) {
-      for (const u of c.g.units().filter((x) => x.controller === c.p)) c.g.giveMight(u, 5);
+      for (const u of c.g.units().filter((x) => c.g.isFriendly(x, c.p))) c.g.giveMight(u, 5);
     },
   },
 });

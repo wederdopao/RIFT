@@ -8,7 +8,7 @@ registerCard({
     targets: [
       {
         prompt: 'Flash: quais unidades suas voltam para a base? (até 2)',
-        filter: (c, o) => o.controller === c.p && c.g.bfIndex(o) >= 0,
+        filter: (c, o) => c.g.isFriendly(o, c.p) && c.g.bfIndex(o) >= 0,
         min: 0,
         max: 2,
       },

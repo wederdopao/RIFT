@@ -15,7 +15,7 @@ registerCard({
       targets: [
         {
           prompt: 'Mischievous Marai: 2 de dano em qual unidade inimiga aqui?',
-          filter: (c, o) => o.controller !== c.p && c.g.bfIndex(c.self) >= 0 && c.g.bfIndex(o) === c.g.bfIndex(c.self),
+          filter: (c, o) => c.g.isEnemy(o, c.p) && c.g.bfIndex(c.self) >= 0 && c.g.bfIndex(o) === c.g.bfIndex(c.self),
         },
       ],
       resolve: function* (c) {

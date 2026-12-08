@@ -11,7 +11,7 @@ registerCard({
     {
       label: 'Trocar dano com uma unidade inimiga num campo',
       targets: [
-        { prompt: 'Carnivorous Snapvine: qual unidade inimiga num campo?', filter: (c, o) => o.controller !== c.p && atBf(c, o) },
+        { prompt: 'Carnivorous Snapvine: qual unidade inimiga num campo?', filter: (c, o) => c.g.isEnemy(o, c.p) && atBf(c, o) },
       ],
       resolve: function* (c) {
         const g = c.g;

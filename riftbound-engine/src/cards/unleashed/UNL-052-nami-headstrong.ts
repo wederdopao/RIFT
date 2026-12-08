@@ -16,7 +16,7 @@ registerCard({
       on: 'play',
       label: 'Atordoar uma unidade inimiga (custo adicional pago)',
       cond: (c, ev) => ev.obj?.id === c.self.id && !!ev.data?.paid,
-      targets: [{ prompt: 'Nami, Headstrong: atordoar qual unidade inimiga?', filter: (c, o) => o.controller !== c.p }],
+      targets: [{ prompt: 'Nami, Headstrong: atordoar qual unidade inimiga?', filter: (c, o) => c.g.isEnemy(o, c.p) }],
       resolve: function* (c) {
         const u = c.targets[0][0];
         if (u) c.g.stun(u, c.p);

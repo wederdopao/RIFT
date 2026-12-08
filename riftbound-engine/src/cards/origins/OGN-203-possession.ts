@@ -8,7 +8,7 @@ registerCard({
   keywords: { action: true },
   spell: {
     label: 'Possession',
-    targets: [{ prompt: 'Possession: controlar qual unidade inimiga num campo?', filter: (c, o) => o.controller !== c.p && atBf(c, o) }],
+    targets: [{ prompt: 'Possession: controlar qual unidade inimiga num campo?', filter: (c, o) => c.g.isEnemy(o, c.p) && atBf(c, o) }],
     resolve: function* (c) {
       const g = c.g;
       const u = c.targets[0][0];

@@ -5,5 +5,6 @@ import { registerCard } from '../../engine/script';
 // turno em que uma unidade de cada jogador morreu na fase de início (PlayerState.beginDeathTurn; ex.: Temporary).
 registerCard({
   code: 'UNL-037',
-  entersReady: (g, self) => g.active === self.controller && g.pl[self.controller].beginDeathTurn === g.turn,
+  // 2v2: unidade do companheiro também é aliada
+  entersReady: (g, self) => g.active === self.controller && g.allP.some((q) => !g.isOpp(q, self.controller) && g.pl[q].beginDeathTurn === g.turn),
 });

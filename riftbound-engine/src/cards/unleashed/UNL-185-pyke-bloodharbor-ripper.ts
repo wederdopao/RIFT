@@ -12,7 +12,7 @@ registerCard({
       exhaustSelf: true,
       cost: E(1),
       alwaysResolve: true,
-      targets: [{ prompt: 'Pyke: devolver qual unidade aliada num campo à mão do dono?', filter: (c, o) => o.controller === c.p && c.g.bfIndex(o) >= 0 }],
+      targets: [{ prompt: 'Pyke: devolver qual unidade aliada num campo à mão do dono?', filter: (c, o) => c.g.isFriendly(o, c.p) && c.g.bfIndex(o) >= 0 }],
       resolve: function* (c) {
         const u = c.targets[0]?.[0];
         if (u) c.g.returnToHand(u);

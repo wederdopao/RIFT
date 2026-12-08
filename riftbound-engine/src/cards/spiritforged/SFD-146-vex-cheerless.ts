@@ -15,11 +15,11 @@ registerCard({
   auras: [
     {
       costModMin: (g, src, card, p) =>
-        inCombat(g, src) && src.controller === p && g.kind(card) === 'spell' ? { amount: 1, min: 1 } : undefined,
-      costMod: (g, src, card, p) => (inCombat(g, src) && src.controller !== p && g.kind(card) === 'spell' ? 1 : 0),
+        inCombat(g, src) && !g.isOpp(src.controller, p) && g.kind(card) === 'spell' ? { amount: 1, min: 1 } : undefined,
+      costMod: (g, src, card, p) => (inCombat(g, src) && g.isOpp(src.controller, p) && g.kind(card) === 'spell' ? 1 : 0),
       spellCostMod: (g, src, card, p) => {
         if (!inCombat(g, src) || g.kind(card) !== 'spell') return undefined;
-        return src.controller === p ? { powerLess: 1 } : { powerMore: 1 };
+        return !g.isOpp(src.controller, p) ? { powerLess: 1 } : { powerMore: 1 };
       },
     },
   ],

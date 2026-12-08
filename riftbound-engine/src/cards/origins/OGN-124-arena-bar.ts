@@ -8,7 +8,7 @@ registerCard({
       label: 'Exaurir: Buff numa unidade aliada exaurida',
       exhaustSelf: true,
       targets: [
-        { prompt: 'Arena Bar: Buff em qual unidade sua exaurida?', filter: (c, o) => o.controller === c.p && o.exhausted },
+        { prompt: 'Arena Bar: Buff em qual unidade sua exaurida?', filter: (c, o) => c.g.isFriendly(o, c.p) && o.exhausted },
       ],
       resolve: function* (c) {
         const u = c.targets[0][0];

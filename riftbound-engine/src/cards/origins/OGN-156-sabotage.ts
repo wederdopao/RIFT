@@ -1,5 +1,4 @@
 import { registerCard } from '../../engine/script';
-import type { P } from '../../engine/types';
 
 // Escolha um oponente. Ele revela a mão. Escolha uma carta que não seja unidade e recicle-a.
 registerCard({
@@ -8,7 +7,8 @@ registerCard({
     label: 'Sabotage',
     resolve: function* (c) {
       const g = c.g;
-      const op = (1 - c.p) as P;
+      const op = yield* g.chooseOpponent(c.p, 'Sabotage: qual oponente revela a mão?');
+      if (op === undefined) return;
       const hand = g.pl[op].hand.map((id) => g.objs[id]);
       g.say(`${g.pname(op)} revela a mão: ${hand.length ? hand.map((o) => g.name(o)).join(', ') : '(vazia)'}.`, op);
       const cands = hand.filter((o) => !g.isUnit(o));

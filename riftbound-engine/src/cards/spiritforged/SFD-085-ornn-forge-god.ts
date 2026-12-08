@@ -4,5 +4,5 @@ import { registerCard } from '../../engine/script';
 registerCard({
   code: 'SFD-085',
   keywords: { deflect: 2, weaponmaster: true },
-  mightMod: (g, self) => g.gearOf(self.controller).length,
+  mightMod: (g, self) => g.board().filter((o) => g.isGear(o) && g.isFriendly(o, self.controller)).length,
 });

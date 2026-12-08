@@ -4,7 +4,7 @@ registerCard({
   code: 'OGS-019',
   auras: [
     {
-      might: (g, src, u) => (u.controller === src.controller && u.role === 'defender' && g.isAlone(u) ? 2 : 0),
+      might: (g, src, u) => (g.isFriendly(u, src.controller) && u.role === 'defender' && g.isAlone(u) ? 2 : 0),
     },
   ],
 });

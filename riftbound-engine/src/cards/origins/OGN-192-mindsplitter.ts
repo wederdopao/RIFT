@@ -1,5 +1,4 @@
 import { registerCard } from '../../engine/script';
-import type { P } from '../../engine/types';
 
 // Quando você me joga, escolha um oponente. Ele revela a mão; escolha uma carta dela e ele a descarta.
 registerCard({
@@ -9,7 +8,8 @@ registerCard({
       label: 'O oponente revela a mão e descarta a carta que você escolher',
       resolve: function* (c) {
         const g = c.g;
-        const o = (1 - c.p) as P;
+        const o = yield* g.chooseOpponent(c.p, 'Mindsplitter: qual oponente revela a mão?');
+        if (o === undefined) return;
         const hand = g.pl[o].hand.map((id) => g.objs[id]);
         if (!hand.length) {
           g.say(`${g.pname(o)} revela a mão: vazia.`, o);

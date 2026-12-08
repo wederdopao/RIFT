@@ -9,7 +9,7 @@ registerCard({
       const bf = c.targets[0][0];
       if (!bf) return;
       const i = c.g.bfOf(bf);
-      for (const u of c.g.unitsAtBf(i).filter((x) => x.controller !== c.p)) c.g.dealDamage(u, 3, c.self);
+      for (const u of c.g.unitsAtBf(i).filter((x) => c.g.isEnemy(x, c.p))) c.g.dealDamage(u, 3, c.self);
     },
   },
 });

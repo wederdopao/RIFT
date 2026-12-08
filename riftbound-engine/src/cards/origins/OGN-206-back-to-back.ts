@@ -8,7 +8,7 @@ registerCard({
   keywords: { reaction: true },
   spell: {
     label: 'Back to Back',
-    targets: [{ prompt: 'Back to Back: +2 em quais duas unidades suas?', filter: (c, o) => o.controller === c.p, min: 2, max: 2 }],
+    targets: [{ prompt: 'Back to Back: +2 em quais duas unidades suas?', filter: (c, o) => c.g.isFriendly(o, c.p), min: 2, max: 2 }],
     resolve: function* (c) {
       for (const u of c.targets[0]) c.g.giveMight(u, 2);
     },

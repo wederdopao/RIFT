@@ -9,7 +9,7 @@ registerCard({
     {
       on: 'die',
       label: 'Ganhar 1 XP',
-      cond: (c, ev) => !!ev.obj && ev.obj.id !== c.self.id && ev.controller === c.p && c.g.isUnit(ev.obj),
+      cond: (c, ev) => !!ev.obj && ev.obj.id !== c.self.id && ev.controller !== undefined && !c.g.isOpp(ev.controller, c.p) && c.g.isUnit(ev.obj),
       resolve: function* (c) {
         c.g.gainXp(c.p, 1);
       },

@@ -12,7 +12,7 @@ registerCard({
       label: 'Preparar um gear aliado (e talvez soltá-lo)',
       optional: 'Preparar um gear aliado?',
       cond: (c, ev) => ev.bf === bfIdx(c) && ev.player === c.p,
-      targets: [{ prompt: 'Veiled Temple: preparar qual gear seu?', kind: 'gear', filter: (c, o) => o.controller === c.p }],
+      targets: [{ prompt: 'Veiled Temple: preparar qual gear aliado?', kind: 'gear', filter: (c, o) => c.g.isFriendly(o, c.p) }],
       resolve: function* (c) {
         const g = c.g;
         const gear = c.targets[0]?.[0];

@@ -13,8 +13,8 @@ registerCard({
   spell: {
     label: 'Marching Orders',
     targets: [
-      { prompt: 'Marching Orders: sua unidade (em qualquer lugar)', filter: (c, o) => o.controller === c.p },
-      { prompt: 'Marching Orders: unidade inimiga num campo', filter: (c, o) => o.controller !== c.p && c.g.bfIndex(o) >= 0 },
+      { prompt: 'Marching Orders: unidade aliada (em qualquer lugar)', filter: (c, o) => c.g.isFriendly(o, c.p) },
+      { prompt: 'Marching Orders: unidade inimiga num campo', filter: (c, o) => c.g.isEnemy(o, c.p) && c.g.bfIndex(o) >= 0 },
     ],
     resolve: function* (c) {
       const a = c.targets[0][0];

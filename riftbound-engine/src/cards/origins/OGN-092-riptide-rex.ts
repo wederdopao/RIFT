@@ -7,7 +7,7 @@ registerCard({
     {
       label: '6 de dano numa unidade inimiga num campo',
       targets: [
-        { prompt: 'Riptide Rex: 6 de dano em qual unidade inimiga?', filter: (c, o) => o.controller !== c.p && c.g.bfIndex(o) >= 0 },
+        { prompt: 'Riptide Rex: 6 de dano em qual unidade inimiga?', filter: (c, o) => c.g.isEnemy(o, c.p) && c.g.bfIndex(o) >= 0 },
       ],
       resolve: function* (c) {
         const u = c.targets[0][0];

@@ -8,7 +8,7 @@ registerCard({
     label: 'Cannon Barrage',
     resolve: function* (c) {
       const g = c.g;
-      const us = g.units().filter((u) => u.controller !== c.p && g.inCombat(u));
+      const us = g.units().filter((u) => g.isEnemy(u, c.p) && g.inCombat(u));
       if (!us.length) g.say('Cannon Barrage: nenhuma unidade inimiga em combate.');
       for (const u of us) g.dealDamage(u, 2, c.self);
     },

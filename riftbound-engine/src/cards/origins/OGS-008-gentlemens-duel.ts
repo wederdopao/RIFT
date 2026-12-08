@@ -9,8 +9,8 @@ registerCard({
   spell: {
     label: "Gentlemen's Duel",
     targets: [
-      { prompt: "Gentlemen's Duel: sua unidade (+3 de Might)", filter: (c, o) => o.controller === c.p },
-      { prompt: "Gentlemen's Duel: unidade inimiga", filter: (c, o) => o.controller !== c.p },
+      { prompt: "Gentlemen's Duel: sua unidade (+3 de Might)", filter: (c, o) => c.g.isFriendly(o, c.p) },
+      { prompt: "Gentlemen's Duel: unidade inimiga", filter: (c, o) => c.g.isEnemy(o, c.p) },
     ],
     resolve: function* (c) {
       const a = c.targets[0][0];

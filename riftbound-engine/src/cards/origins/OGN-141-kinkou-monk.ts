@@ -9,7 +9,7 @@ registerCard({
       targets: [
         {
           prompt: 'Kinkou Monk: Buff em até duas outras unidades suas',
-          filter: (c, o) => o.controller === c.p && o.id !== c.self.id,
+          filter: (c, o) => c.g.isFriendly(o, c.p) && o.id !== c.self.id,
           min: 0,
           max: 2,
         },

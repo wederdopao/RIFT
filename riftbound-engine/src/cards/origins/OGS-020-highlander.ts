@@ -6,7 +6,7 @@ registerCard({
   keywords: { reaction: true },
   spell: {
     label: 'Highlander',
-    targets: [{ prompt: 'Highlander: proteger qual unidade sua?', filter: (c, o) => o.controller === c.p }],
+    targets: [{ prompt: 'Highlander: proteger qual unidade sua?', filter: (c, o) => c.g.isFriendly(o, c.p) }],
     resolve: function* (c) {
       const u = c.targets[0][0];
       if (!u) return;

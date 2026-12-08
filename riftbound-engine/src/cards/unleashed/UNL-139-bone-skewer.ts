@@ -1,6 +1,6 @@
 import { registerCard } from '../../engine/script';
 import type { AbilityDef } from '../../engine/script';
-import { NO_COST, type Obj, type P } from '../../engine/types';
+import { NO_COST, type Obj } from '../../engine/types';
 
 // Spell (com errata), Hidden. Escolha um campo de batalha. Um oponente revela a mão. Você pode escolher uma unidade dela.
 // Ele joga essa unidade naquele campo, ignorando todo e qualquer custo. Se ele fizer isso, então faça isto: atordoe-a.
@@ -24,7 +24,8 @@ registerCard({
       const bfo = c.targets[0][0];
       const i = bfo ? g.bfOf(bfo) : -1;
       if (i < 0) return;
-      const op = (1 - c.p) as P;
+      const op = yield* g.chooseOpponent(c.p, 'Bone Skewer: qual oponente revela a mão?');
+      if (op === undefined) return;
       const hand = g.pl[op].hand.map((id) => g.objs[id]);
       g.say(`${g.pname(op)} revela a mão: ${hand.length ? hand.map((o) => g.name(o)).join(', ') : '(vazia)'}.`, op);
       const units = hand.filter((o) => g.isUnit(o));

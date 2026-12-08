@@ -11,7 +11,7 @@ registerCard({
       on: 'hold',
       label: 'Jogar uma ficha Gold exaurida',
       optional: 'Exaurir Renata para jogar uma ficha Gold exaurida?',
-      cond: (c, ev) => ev.player === c.p && !c.self.exhausted,
+      cond: (c, ev) => !c.g.isOpp(ev.player, c.p) && !c.self.exhausted, // você ou o companheiro (2v2)
       extraCost: function* (c) {
         if (c.self.exhausted) return false;
         c.self.exhausted = true;

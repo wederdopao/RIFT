@@ -14,7 +14,7 @@ registerCard({
       label: 'Preparar a unidade aliada escolhida',
       // (só pergunta se der para pagar: a Irelia pronta e 1 power)
       cond: (c, ev) =>
-        ev.by === c.p && !!ev.obj && ev.obj.zone === 'board' && c.g.isUnit(ev.obj) && ev.obj.controller === c.p && !c.self.exhausted && c.g.canPay(c.p, E(0, 'any')),
+        ev.by === c.p && !!ev.obj && ev.obj.zone === 'board' && c.g.isUnit(ev.obj) && c.g.isFriendly(ev.obj, c.p) && !c.self.exhausted && c.g.canPay(c.p, E(0, 'any')),
       // "você pode" decidido ao pôr na pilha (383.3.a), mas só se o custo inteiro ainda puder ser pago: com dois gatilhos
       // ao mesmo tempo (um spell que escolhe duas aliadas), depois do primeiro a Irelia já está exaurida e o segundo não
       // pode cobrar o [A] (383.3.b.1: sem pagar o custo inteiro não vai para a pilha)

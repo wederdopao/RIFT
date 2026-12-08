@@ -16,7 +16,7 @@ registerCard({
     targets: [
       {
         prompt: 'Relentless Pursuit: mover qual unidade aliada?',
-        filter: (c, o) => o.controller === c.p && moveDestinations(c, o).length > 0,
+        filter: (c, o) => c.g.isFriendly(o, c.p) && moveDestinations(c, o).length > 0,
       },
       {
         prompt: 'Relentless Pursuit: prender qual Equipamento nela? (até 1)',

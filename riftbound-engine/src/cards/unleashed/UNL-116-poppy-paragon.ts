@@ -12,7 +12,7 @@ registerCard({
     {
       on: 'play',
       label: 'Preparar-me e ganhar 3 XP',
-      cond: (c, ev) => ev.obj?.id === c.self.id && c.g.pl[1 - c.p].points >= c.g.cfg.victoryScore - 3,
+      cond: (c, ev) => ev.obj?.id === c.self.id && c.g.opponents(c.p).some((q) => c.g.pl[q].points >= c.g.cfg.victoryScore - 3),
       resolve: function* (c) {
         if (c.self.zone === 'board') c.g.ready(c.self, c.p);
         c.g.gainXp(c.p, 3, c.self);

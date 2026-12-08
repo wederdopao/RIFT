@@ -4,5 +4,5 @@ import { registerCard } from '../../engine/script';
 registerCard({
   code: 'UNL-008',
   keywords: { assault: 1 },
-  entersReady: (g) => (g.pl[0].unitDeaths || 0) + (g.pl[1].unitDeaths || 0) > 0,
+  entersReady: (g) => g.allP.some((q) => (g.pl[q].unitDeaths || 0) > 0),
 });

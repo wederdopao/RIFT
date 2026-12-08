@@ -16,7 +16,7 @@ const dests = (g: Engine, self: Obj): number[] =>
     .map((b, i) => i)
     .filter((i) => {
       const b = g.bfs[i];
-      return b.controller !== null && b.controller !== self.controller && g.unitsAtBf(i).length > 0 && g.bfIndex(self) !== i;
+      return b.controller !== null && g.isOpp(b.controller, self.controller) && g.unitsAtBf(i).length > 0 && g.bfIndex(self) !== i;
     });
 registerCard({
   code: 'UNL-144',
@@ -39,7 +39,7 @@ registerCard({
         const self = c.self;
         const i = c.data.bf as number;
         if (self.zone !== 'board' || g.bfIndex(self) === i) return;
-        const enemy = g.unitsAtBf(i).filter((u) => u.controller !== c.p).reduce((s, u) => s + g.might(u), 0);
+        const enemy = g.unitsAtBf(i).filter((u) => g.isEnemy(u, c.p)).reduce((s, u) => s + g.might(u), 0);
         if (g.might(self) > enemy) g.moveUnits([self], { t: 'bf', i }, c.p);
         else g.say(`Maduli: o Might dele (${g.might(self)}) não é maior que o das unidades inimigas lá (${enemy}); não se move.`, c.p);
       },

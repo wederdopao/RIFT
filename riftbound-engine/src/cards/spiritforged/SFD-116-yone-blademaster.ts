@@ -13,7 +13,7 @@ registerCard({
       on: 'conquer',
       label: 'Conquista de campo sem controlador: dano a uma unidade inimiga numa base',
       cond: (c, ev) => ev.player === c.p && (ev.units || []).includes(c.self.id) && ev.prevController === null,
-      targets: [{ prompt: 'Yone: dano em qual unidade inimiga numa base?', filter: (c, o) => o.controller !== c.p && c.g.locOf(o)?.t === 'base' }],
+      targets: [{ prompt: 'Yone: dano em qual unidade inimiga numa base?', filter: (c, o) => c.g.isEnemy(o, c.p) && c.g.locOf(o)?.t === 'base' }],
       resolve: function* (c) {
         const u = c.targets[0][0];
         if (!u || c.self.zone !== 'board') return;

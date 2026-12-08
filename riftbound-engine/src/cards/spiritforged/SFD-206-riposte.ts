@@ -10,7 +10,7 @@ registerCard({
   spell: {
     label: 'Riposte',
     targets: [
-      { prompt: 'Riposte: qual unidade aliada?', filter: (c, o) => o.controller === c.p },
+      { prompt: 'Riposte: qual unidade aliada?', filter: (c, o) => c.g.isFriendly(o, c.p) },
       { prompt: 'Riposte: anular qual spell?', kind: 'spell' },
     ],
     resolve: function* (c) {

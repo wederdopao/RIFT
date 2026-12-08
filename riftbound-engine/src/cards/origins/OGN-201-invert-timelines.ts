@@ -1,5 +1,4 @@
 import { registerCard } from '../../engine/script';
-import { opp } from '../../engine/engine';
 import type { P } from '../../engine/types';
 
 // Cada jogador descarta a mão e depois compra 4.
@@ -10,7 +9,7 @@ registerCard({
     label: 'Invert Timelines',
     resolve: function* (c) {
       const g = c.g;
-      const order: P[] = [g.active, opp(g.active)];
+      const order: P[] = g.players();
       for (const p of order) yield* g.discard(p, g.pl[p].hand.length);
       for (const p of order) {
         yield* g.draw(p, 4);
