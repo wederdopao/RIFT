@@ -2309,7 +2309,9 @@ export class Engine {
   }
   applyContested(i: number, p: P) {
     const b = this.bfs[i];
-    if (b.controller !== p && b.contestedBy === null) b.contestedBy = p;
+    // 2v2: unidade num campo controlado pelo parceiro não o disputa (controle não é compartilhado, mas o parceiro não é
+    // oponente: não há showdown nem combate entre parceiros — 316.7.a, 344)
+    if (b.controller !== p && b.contestedBy === null && (b.controller === null || this.isOpp(b.controller, p))) b.contestedBy = p;
   }
   createToken(code: string, p: P, loc: Loc, ready = false): Obj {
     const o = this.newObj(code, p, 'board', true);
@@ -4182,7 +4184,7 @@ export class Engine {
         }
         if (b.contestedBy === null && !inSd) {
           for (const p of this.players()) {
-            if (b.controller !== p && this.unitsAtBf(i, p).length > 0) {
+            if (b.controller !== p && (b.controller === null || this.isOpp(b.controller, p)) && this.unitsAtBf(i, p).length > 0) {
               b.contestedBy = p;
               changed = true;
               break;
