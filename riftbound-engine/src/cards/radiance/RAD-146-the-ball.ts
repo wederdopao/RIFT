@@ -22,7 +22,7 @@ const mode = {
     }
     const l = g.locOf(c.self);
     if (!l || c.self.zone !== 'board') return;
-    for (const u of g.unitsAt(l).filter((x) => x.controller !== c.p)) g.dealDamage(u, 2, c.self);
+    for (const u of g.unitsAt(l).filter((x) => g.isEnemy(x, c.p))) g.dealDamage(u, 2, c.self);
   },
 };
 registerCard({

@@ -10,7 +10,7 @@ registerCard({
     prepare: function* (c) {
       const g = c.g;
       const opts: { id: string; label: string }[] = [{ id: 'look', label: 'Olhar o topo 5 e comprar um gear' }];
-      if (g.gearOf(c.p).some((o) => g.kw(o).deploy && !o.attachedTo)) opts.unshift({ id: 'move', label: 'Mover um gear seu com Deploy para um campo' });
+      if (g.board().some((o) => g.isGear(o) && g.isFriendly(o, c.p) && g.kw(o).deploy && !o.attachedTo)) opts.unshift({ id: 'move', label: 'Mover um gear seu com Deploy para um campo' });
       const m = yield* chooseMode(c, 'Command: Attack — escolha um', opts);
       if (!m) return false;
       c.data.mode = m;
@@ -18,7 +18,7 @@ registerCard({
     },
     targets: (c) =>
       c.data.mode === 'move'
-        ? [{ prompt: 'Command: Attack: mover qual gear seu com Deploy?', kind: 'gear' as const, filter: (cc, o) => o.controller === cc.p && !!cc.g.kw(o).deploy && !o.attachedTo }]
+        ? [{ prompt: 'Command: Attack: mover qual gear seu com Deploy?', kind: 'gear' as const, filter: (cc, o) => cc.g.isFriendly(o, cc.p) && !!cc.g.kw(o).deploy && !o.attachedTo }]
         : [],
     // o destino do movimento é escolhido ao jogar, junto com o alvo (355.4)
     choose: function* (c, ids) {

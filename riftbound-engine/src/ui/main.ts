@@ -5,7 +5,7 @@ import { cardData, hasCard, isChampionCard, kindOf } from '../engine/db';
 import { isImplemented } from '../engine/script';
 import { checkDeck } from '../engine/deckcheck';
 import { DECKS, deckSize } from '../decks/origins';
-import { MANUAL_PAY, type Engine } from '../engine/engine';
+import { MANUAL_PAY, MODE_PLAYERS, type Engine, type GameMode } from '../engine/engine';
 import type { Decision, Domain, Loc, Obj, Option, P } from '../engine/types';
 import { DOMAIN_COLOR, DOMAIN_PT, esc, rulesHtml } from './text';
 import { AiPlayer, quickPick, AI_LEVELS, isAiLevel, type AiLevel } from '../ai/ai';
@@ -43,8 +43,11 @@ void inClaudeApp().then((v) => {
 
 // ───────────────────────────── estado da interface ─────────────────────────────
 interface Settings {
-  names: [string, string];
-  decks: [string, string]; // 'pre:<n>' (starter) ou 'my:<id>' (deck da conta)
+  /** Um por assento (até 4); no 1v1 valem os 2 primeiros. */
+  names: string[];
+  decks: string[]; // 'pre:<n>' (starter) ou 'my:<id>' (deck da conta)
+  /** Novo (multijogador): a mesa — 1v1, 3 jogadores (FFA), 4 jogadores (FFA) ou 2v2. Online é sempre 1v1. */
+  table: GameMode;
   bfMode: 'random' | 'choose';
   format: 'casual' | 'padrao';
   privacy: boolean;
@@ -53,8 +56,9 @@ interface Settings {
   aiLevel: AiLevel; // nível da IA para a próxima partida (a partida guarda o dela no cfg)
 }
 const DEFAULTS: Settings = {
-  names: ['Você', 'IA'],
-  decks: ['pre:0', 'pre:1'],
+  names: ['Você', 'IA', 'IA 2', 'IA 3'],
+  decks: ['pre:0', 'pre:1', 'pre:1', 'pre:0'], // 2v2: parceiros (0+2, 1+3) com lendas diferentes
+  table: 'duel',
   bfMode: 'random',
   format: 'casual',
   privacy: true,
@@ -65,7 +69,23 @@ const DEFAULTS: Settings = {
 
 // ───────────────────────────── IA ─────────────────────────────
 const HUMAN: P = 0;
-let ai: AiPlayer | null = null;
+/** Novo (multijogador): uma IA por assento que não é o seu (no 1v1, só a do assento 1). */
+class SeatAis {
+  private m = new Map<P, AiPlayer>();
+  constructor(private level: AiLevel) {}
+  private of(p: P) {
+    let a = this.m.get(p);
+    if (!a) this.m.set(p, (a = new AiPlayer(p, this.level)));
+    return a;
+  }
+  decide(g: Game) {
+    return this.of(g.current!.player).decide(g);
+  }
+  decideAsync(g: Game, stale: () => boolean) {
+    return this.of(g.current!.player).decideAsync(g, stale);
+  }
+}
+let ai: SeatAis | null = null;
 let aiTimer: ReturnType<typeof setTimeout> | null = null;
 const vsAi = () => settings.opponent === 'ai' || !!challengeOf(game); // desafio: sempre contra a IA
 /** Nível da IA da partida aberta: o guardado no cfg dela (replay e relatório reproduzem); sem ele, o das configurações. */
@@ -73,7 +93,7 @@ const aiLevelOf = (g: Game | null): AiLevel => {
   const l = (g?.cfg as { aiLevel?: unknown } | undefined)?.aiLevel;
   return isAiLevel(l) ? l : settings.aiLevel;
 };
-const newAi = () => new AiPlayer((1 - HUMAN) as P, aiLevelOf(game));
+const newAi = () => new SeatAis(aiLevelOf(game));
 const isAiTurn = () => !replay && vsAi() && !!game?.current && game.current.player !== HUMAN;
 /** Vez do outro lado (IA ou amigo online): a interface só observa. No replay, também só se observa. */
 const isOtherTurn = () => !!replay || isAiTurn() || (online() && (net!.role === 'watch' || (!!game?.current && game.current.player !== seat)));
@@ -834,12 +854,17 @@ function loadSaved(): { settings: Settings; saved: string | null; view: P; onlin
 
 // ───────────────────────────── início ─────────────────────────────
 function newGame() {
-  const decks = settings.decks.map((i) => acc.deckById(i)) as any;
+  const mode = tableMode();
+  const n = seatsOf(mode);
+  const decks = settings.decks.slice(0, n).map((i) => acc.deckById(i));
+  const names = settings.names.slice(0, n).map((x, i) => x || `Jogador ${i + 1}`);
+  // no passa-e-joga "Você" vira "Jogador 1" (as frases da mesa falam de cada jogador pelo nome)
+  if (settings.opponent === 'human' && names[0] === 'Você') names[0] = 'Jogador 1';
   game = new Game({
     seed: (Math.random() * 2 ** 31) | 0,
     decks,
-    // no passa-e-joga "Você" vira "Jogador 1" (as frases da mesa falam de cada jogador pelo nome)
-    names: (settings.opponent === 'human' && settings.names[0] === 'Você' ? ['Jogador 1', settings.names[1]] : settings.names) as [string, string],
+    names,
+    mode,
     battlefieldMode: settings.bfMode,
     autoPass: settings.autoPass,
     ...(vsAi() ? { aiLevel: settings.aiLevel } : {}), // o motor ignora; a IA e o replay leem
@@ -1031,7 +1056,7 @@ function optLoc(e: Engine, o: Option): Loc | null {
     const i = e.bfs.findIndex((b) => b.objId === o.obj);
     if (i >= 0) return { t: 'bf', i };
   }
-  for (const p of [0, 1] as P[]) if (o.label === `base de ${e.pl[p].name}`) return { t: 'base', p };
+  for (const p of e.allP) if (o.label === `base de ${e.pl[p].name}`) return { t: 'base', p };
   const i = e.bfs.findIndex((b) => e.name(b.objId) === o.label);
   return i >= 0 ? { t: 'bf', i } : null;
 }
@@ -1659,7 +1684,7 @@ function syncMusic() {
   if (page !== 'decks') stopPreview();
   if (!game || replay) return musicScene({ kind: 'menu' });
   const w = game.engine.winner;
-  if (w !== null) return musicScene({ kind: 'end', won: w === (mySeat() ?? view), key: `${game.cfg.seed}:${game.answers.length}` });
+  if (w !== null) return musicScene({ kind: 'end', won: game.engine.won(mySeat() ?? view), key: `${game.cfg.seed}:${game.answers.length}` });
   // a partida pode pedir a própria trilha (cfg.music, ex.: degrau da escada); senão vale a escolha do deck
   musicScene({ kind: 'game', choice: acc.savedDeckOf(settings.decks[0])?.music, track: (game.cfg as { music?: string }).music, seed: game.cfg.seed });
 }
@@ -1763,8 +1788,9 @@ function bfZoneHtml(eng: Engine, i: number): string {
   const o = eng.objs[b.objId];
   const d = cardData(o.code);
   const sd = eng.showdown && eng.showdown.bf === i ? eng.showdown : null;
-  const owner = b.controller === null ? '' : b.controller === view ? 'me' : 'them';
-  const opp: P = (1 - view) as P;
+  const owner = b.controller === null ? '' : b.controller === view ? 'me' : eng.isOpp(view, b.controller) ? 'them' : 'mate';
+  // multijogador: a faixa de cima junta os outros jogadores, cada um marcado com a cor do assento
+  const others = eng.allP.filter((q) => q !== view);
   const lane = (p: P) => {
     const units = eng.unitsAtBf(i, p).map((u) => cardHtml(eng, u, 'board'));
     const gears = eng
@@ -1773,6 +1799,13 @@ function bfZoneHtml(eng: Engine, i: number): string {
       .map((g) => cardHtml(eng, g, 'board'));
     return [...units, ...gears].join('');
   };
+  const multiLane = () =>
+    others
+      .map((q) => {
+        const h = lane(q);
+        return h ? (eng.multi ? `<div class="tt-who s${q}${eng.isOpp(view, q) ? '' : ' mate'}" title="${esc(eng.pl[q].name)}"><span class="tt-whon">${esc(eng.pl[q].name)}</span>${h}</div>` : h) : '';
+      })
+      .join('');
   const fd = (p: P) =>
     b.facedown
       .map((id) => eng.objs[id])
@@ -1784,17 +1817,17 @@ function bfZoneHtml(eng: Engine, i: number): string {
   tags.push(`<span class="tt-ctrl ${owner}" title="Quem controla o campo (pontua com hold no começo do turno se tiver unidades aqui)">${b.controller === null ? 'sem controle' : `de ${esc(eng.pl[b.controller].name)}`}</span>`);
   if (sd) tags.push(`<span class="tt-sd${sd.combat ? ' combat' : ''}">${sd.combat ? 'Combate' : 'Showdown'} · Focus ${esc(eng.pl[sd.focus].name)}</span>`);
   else if (b.contestedBy !== null) tags.push('<span class="tt-sd">Disputado</span>');
-  for (const p of [0, 1] as P[])
+  for (const p of eng.allP.filter((q) => !eng.teammates(q).some((t) => t < q)))
     if (eng.scored.includes(`${p}-${i}`)) tags.push(`<span class="tt-scored ${p === view ? 'me' : 'them'}" title="${esc(eng.pl[p].name)} já pontuou este campo neste turno (cada campo pontua uma vez por turno para cada jogador)">✓ ${esc(eng.pl[p].name)} pontuou</span>`);
   const url = artUrl(o.code);
-  const fdOpp = fd(opp);
+  const fdOpp = others.map((q) => fd(q)).join('');
   const fdMe = fd(view);
   const dest = frame.dests.has(`bf:${i}`);
   const cp = frame.combat?.bf === i ? frame.combat : dest ? frame.movePreview.get(i) ?? null : null;
   const armd = frame.armLocs.has(`bf:${i}`) || frame.armObjs.has(o.id) ? ' armdest' : '';
   return `<div class="tt-bf${owner ? ' c' + owner : ''}${opts.length ? ' actionable' : ''}${sd ? ' live' : ''}${dest ? ' dest' : ''}${armd}" data-obj="${o.id}" data-drop="bf:${i}" ${dest ? `data-dest="bf:${i}"` : ''}>
     ${cp ? combatBadge(eng, cp) : dest && frame.destNote.has(i) ? `<div class="tt-cpv"><span class="tt-cpk">Se mover (sem combate)</span><span class="tt-cpn">${esc(frame.destNote.get(i)!)}</span></div>` : ''}
-    <div class="tt-lane them">${lane(opp)}</div>
+    <div class="tt-lane them">${multiLane()}</div>
     <div class="tt-bfmid">
       <div class="tt-fd">${fdOpp ? `${fdOpp}<span class="tt-fdl">escondida</span>` : ''}</div>
       <div class="tt-bfcard" data-hover="${o.id}" title="${esc(d.name)}">${url ? `<img src="${url}" alt="${esc(d.name)}" draggable="false">` : `<span class="tt-bftext">${rulesHtml(d.text)}</span>`}<span class="tt-bfn">${esc(d.name)}</span></div>
@@ -1821,13 +1854,14 @@ function endSummaryHtml(eng: Engine): string {
   const vs = eng.cfg.victoryScore || 8;
   const turns = Math.max(1, eng.turn);
   // pontos ao fim de cada turno (o registro traz o total depois de cada ponto: "→ N")
-  const pts: [number[], number[]] = [Array(turns + 1).fill(0), Array(turns + 1).fill(0)];
-  const played = [0, 0];
+  const pts: number[][] = eng.allP.map(() => Array(turns + 1).fill(0));
+  const played = eng.allP.map(() => 0);
   const dmg = new Map<string, number>();
   for (const l of eng.log) {
     let m: RegExpExecArray | null;
-    if (l.player !== undefined && (m = /ganha \d+ ponto.*→ (\d+)\.$/.exec(l.text))) {
-      for (let t = Math.min(l.turn, turns); t <= turns; t++) pts[l.player][t] = Number(m[1]);
+    if (l.player !== undefined && (m = /ganha \d+ ponto.*→ (\d+)(?: \(do time\))?\.$/.exec(l.text))) {
+      // 2v2: os pontos são do time (o companheiro fica com o mesmo total)
+      for (const q of [l.player, ...eng.teammates(l.player)]) for (let t = Math.min(l.turn, turns); t <= turns; t++) pts[q][t] = Number(m[1]);
     } else if (l.player !== undefined && / joga /.test(l.text)) played[l.player]++;
     else if ((m = /^.+? recebe (\d+) de dano de (.+?)\.$/.exec(l.text))) dmg.set(m[2], (dmg.get(m[2]) || 0) + Number(m[1]));
   }
@@ -1838,30 +1872,31 @@ function endSummaryHtml(eng: Engine): string {
   const x = (t: number) => L + ((W - L - R) * t) / turns;
   const y = (v: number) => T + (H - T - B) * (1 - Math.min(v, vs) / vs);
   const line = (p: P) => pts[p].map((v, t) => `${t ? 'H' : 'M'}${x(t).toFixed(1)}${t ? ` V${y(v).toFixed(1)}` : ` ${y(v).toFixed(1)}`}`).join(' ');
-  const series = ([me, (1 - me) as P] as P[])
+  const series = [me, ...eng.allP.filter((q) => q !== me)]
     .map((p) => {
-      const c = p === me ? 'var(--me)' : 'var(--them)';
+      const c = p === me ? 'var(--me)' : eng.multi ? `var(--seat${p})` : 'var(--them)';
       const end = pts[p][turns];
       return `<path d="${line(p)}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"${p === me ? '' : ' stroke-dasharray="5 4"'}/>
         <circle cx="${x(turns)}" cy="${y(end)}" r="4.5" fill="${c}" stroke="var(--panel)" stroke-width="2"/>
-        <text x="${x(turns) + 9}" y="${y(end) + (p === me ? -2 : 10)}" class="tt-sumlbl">${name(p)} ${end}</text>`;
+        <text x="${x(turns) + 9}" y="${y(end) + (p === me ? -2 : 10 + 10 * Math.max(0, eng.allP.filter((q) => q !== me).indexOf(p)))}" class="tt-sumlbl">${name(p)} ${end}</text>`;
     })
     .join('');
   const grid = [0, Math.round(vs / 2), vs].map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="tt-sumgrid"/><text x="${L - 6}" y="${y(v) + 3}" class="tt-sumax" text-anchor="end">${v}</text>`).join('');
   const hits = Array.from({ length: turns }, (_, i) => i + 1)
-    .map((t) => `<rect x="${x(t - 1)}" y="${T}" width="${x(t) - x(t - 1)}" height="${H - T - B}" fill="transparent"><title>Turno ${t}: ${eng.pl[0].name} ${pts[0][t]} × ${pts[1][t]} ${eng.pl[1].name}</title></rect>`)
+    .map((t) => `<rect x="${x(t - 1)}" y="${T}" width="${x(t) - x(t - 1)}" height="${H - T - B}" fill="transparent"><title>Turno ${t}: ${eng.allP.map((q) => `${eng.pl[q].name} ${pts[q][t]}`).join(' × ')}</title></rect>`)
     .join('');
-  const chart = `<svg class="tt-sumchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Pontos por turno: ${name(0)} ${pts[0][turns]}, ${name(1)} ${pts[1][turns]}">${grid}${series}${hits}<text x="${(L + W - R) / 2}" y="${H - 4}" class="tt-sumax" text-anchor="middle">turnos</text></svg>`;
+  const chart = `<svg class="tt-sumchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Pontos por turno: ${eng.allP.map((q) => `${name(q)} ${pts[q][turns]}`).join(', ')}">${grid}${series}${hits}<text x="${(L + W - R) / 2}" y="${H - 4}" class="tt-sumax" text-anchor="middle">turnos</text></svg>`;
   // a virada: o último turno em que o vencedor não estava na frente
   const w = eng.winner;
   let turn = '';
   if (w !== null) {
-    const o = (1 - w) as P;
+    // multijogador: comparado com o melhor oponente em cada turno
+    const best = (t: number) => Math.max(...eng.opponents(w).concat(eng.allP.filter((q) => eng.out[q] && eng.isOpp(q, w))).map((q) => pts[q][t]), 0);
     let lastNot = 0;
     let behind = false;
     for (let t = 1; t <= turns; t++) {
-      if (pts[w][t] <= pts[o][t]) lastNot = t;
-      if (pts[w][t] < pts[o][t]) behind = true;
+      if (pts[w][t] <= best(t)) lastNot = t;
+      if (pts[w][t] < best(t)) behind = true;
     }
     turn = lastNot >= turns ? '' : behind ? `Virada no turno ${lastNot + 1}` : `${name(w)} na frente desde o turno ${lastNot + 1}`;
   }
@@ -1869,7 +1904,7 @@ function endSummaryHtml(eng: Engine): string {
   const facts = [
     turn,
     top ? `Mais dano: <b>${esc(top[0])}</b> (${top[1]})` : '',
-    `Cartas jogadas: ${name(0)} ${played[0]} · ${name(1)} ${played[1]}`,
+    `Cartas jogadas: ${eng.allP.map((q) => `${name(q)} ${played[q]}`).join(' · ')}`,
   ].filter(Boolean);
   return `<div class="tt-summary"><div class="tt-sumh">Pontos por turno</div>${chart}<ul class="tt-sumfacts">${facts.map((f) => `<li>${f}</li>`).join('')}</ul></div>`;
 }
@@ -1895,7 +1930,8 @@ function overlayHtml(eng: Engine, d: Decision | null): string {
   if (eng.winner !== null || !d) {
     if (overlayHidden === 'end') return '';
     const w = eng.winner;
-    const mine = w !== null && (vsAi() ? w === HUMAN : online() ? w === seat : true);
+    const mine = w !== null && (vsAi() ? eng.won(HUMAN) : online() ? w === seat : true);
+    const winners = w === null ? '' : [w, ...eng.teammates(w), ...eng.allP.filter((q) => q !== w && eng.out[q] && !eng.isOpp(q, w))].filter((q, k, a) => a.indexOf(q) === k).map((q) => esc(eng.pl[q].name)).join(' e ');
     const btns = online()
       ? tourEndButtons(eng) ?? (net!.role === 'host'
         ? '<button class="primary" data-act="rematch">Revanche</button><button data-act="lobby">Trocar decks</button>'
@@ -1903,8 +1939,8 @@ function overlayHtml(eng: Engine, d: Decision | null): string {
       : ladderEndButtons(game.cfg) ?? '<button class="primary" data-act="newgame">Nova partida</button><button data-act="setup">Trocar decks</button>';
     const lad = online() ? rankEndNote(fullGame()?.cfg, seat) : ladderEndNote(game.cfg);
     return `<div class="tt-overlay end ${mine ? 'win' : 'lose'}"><div class="tt-obox">
-      <p class="tt-kicker">Fim de jogo</p><h2>${w !== null ? `${esc(eng.pl[w].name)} venceu` : 'Fim de jogo'}</h2>
-      <p>${esc(eng.winReason || '')} · ${eng.pl[0].points} × ${eng.pl[1].points} · ${eng.turn} turnos</p>${lad ? `<p class="tt-ladnote">${lad}</p>` : ''}${(() => {
+      <p class="tt-kicker">Fim de jogo</p><h2>${w !== null ? `${winners} ${eng.cfg.mode === '2v2' ? 'venceram' : 'venceu'}` : 'Fim de jogo'}</h2>
+      <p>${esc(eng.winReason || '')} · ${eng.allP.filter((q) => !eng.teammates(q).some((t) => t < q)).map((q) => eng.pl[q].points).join(' × ')} · ${eng.turn} turnos</p>${lad ? `<p class="tt-ladnote">${lad}</p>` : ''}${(() => {
         const last = [...eng.log].reverse().find((l) => /ganha \d+ ponto/.test(l.text));
         return last ? `<p class="muted">Último ponto: ${linkCards(eng, last.text)}</p>` : '';
       })()}${endSummaryHtml(eng)}<div class="btns">${btns}<button data-act="replaythis">Ver o replay</button>${(() => {
@@ -2060,6 +2096,7 @@ function sideHtml(eng: Engine, d: Decision | null): string {
     <header class="tt-head">
       <div class="tt-turn"><span class="tn">Turno ${eng.turn}</span><span class="who ${me ? 'me' : 'them'}">${esc(eng.pl[eng.active].name)}</span><span class="ph">${eng.chain.length ? 'pilha aberta' : eng.showdown ? (eng.showdown.combat ? 'combate' : 'showdown') : PHASE_PT[eng.phase] || eng.phase}</span></div>
       ${phaseStripHtml(eng)}
+      ${seatsStripHtml(eng, topSeat(eng))}
       <div class="tt-tools">
         <button class="tt-logtog" data-act="sidetoggle">${sideOpen ? 'Fechar registro' : 'Registro'}</button>
         ${online() ? netChip() : vsAi() ? '' : `<label class="tog"><input type="checkbox" id="privacy" ${settings.privacy ? 'checked' : ''}> esconder mãos</label><button data-act="flip" title="Ver a mesa do outro lado">Girar</button>`}
@@ -2212,7 +2249,7 @@ function simulateOracle(g0: Game, forced?: { at: number; ans: string[] }): Oracl
   if (died.length) out.summary.push(`${died.length > 2 ? `${died.length} unidades` : died.join(' e ')} ${died.length > 1 ? 'morrem' : 'morre'}`);
   const fresh = b.units().filter((u) => !a.objs[u.id] || a.objs[u.id].zone !== 'board');
   if (fresh.length) out.summary.push(`${fresh.length > 2 ? `${fresh.length} unidades entram` : fresh.map((u) => b.name(u)).join(' e ') + (fresh.length > 1 ? ' entram' : ' entra')}`);
-  for (const p of [0, 1] as P[]) {
+  for (const p of b.allP) {
     const dp = b.pl[p].points - a.pl[p].points;
     if (dp) out.summary.push(`${a.pl[p].name} ${dp > 0 ? '+' : ''}${dp} ponto${Math.abs(dp) > 1 ? 's' : ''}`);
   }
@@ -2670,8 +2707,9 @@ function rulingHints(eng: Engine, d: Decision, optId?: string): string[] {
 function turnRecap(eng: Engine, d: Decision): string {
   if (d.kind !== 'action' || eng.active !== d.player) return '';
   const me = d.player;
-  const other = (1 - me) as P;
   if (eng.log.some((l) => l.turn === eng.turn && l.player === me && (l.meta || / → /.test(l.text)))) return '';
+  // o turno anterior (multijogador: de quem jogou logo antes)
+  const other = eng.log.filter((l) => l.turn === eng.turn - 1 && l.player !== undefined).map((l) => l.player as P)[0] ?? ((1 - me) as P);
   const prev = eng.log.filter((l) => l.turn === eng.turn - 1 && l.player === other);
   if (!prev.length) return '';
   const plays = prev.filter((l) => l.meta?.kind === 'play').map((l) => eng.name(l.meta!.obj));
@@ -2791,7 +2829,8 @@ function dockHtml(eng: Engine, d: Decision | null): string {
     const mineSeat = vsAi() || online();
     const who = eng.active === d.player ? (mineSeat ? 'Sua vez' : `Vez de ${esc(eng.pl[d.player].name)}`) : `Turno de ${esc(eng.pl[eng.active].name)}`;
     const you = mineSeat ? 'você tem' : `${esc(eng.pl[d.player].name)} tem`;
-    const other = esc(eng.pl[1 - d.player].name);
+    // quem vem depois na ordem de turno (no multijogador, "os outros" também podem responder)
+    const other = esc(eng.multi ? 'os outros' : eng.pl[eng.nextPlayer(d.player)].name);
     const top = eng.chain[eng.chain.length - 1];
     const sd = eng.showdown;
     if (d.kind === 'action') {
@@ -2833,8 +2872,8 @@ function dockHtml(eng: Engine, d: Decision | null): string {
   const err = game.error || netNote ? `<span class="err">${esc(netNote || game.error || '')}</span>` : '';
   // o botão diz o que acontece ao apertar (como no LoR)
   let next = '';
-  if (endOpt?.id === 'end') next = `vez de ${esc(eng.pl[1 - d.player].name)}`;
-  else if (endOpt && d.kind === 'priority') next = eng.prioPasses ? 'resolve o de cima' : `${esc(eng.pl[1 - d.player].name)} responde`;
+  if (endOpt?.id === 'end') next = `vez de ${esc(eng.pl[eng.nextPlayer(d.player)].name)}`;
+  else if (endOpt && d.kind === 'priority') next = eng.prioPasses >= eng.players().length - 1 ? 'resolve o de cima' : `${esc(eng.pl[eng.nextPlayer(d.player)].name)} responde`;
   else if (endOpt && d.kind === 'focus') next = eng.showdown?.passes ? (eng.showdown.combat ? 'dano de combate' : 'fim do showdown') : 'Focus para o outro';
   const big = endOpt
     ? `<button class="tt-endbtn${endOpt.id === 'pass' ? ' pass' : ''}" data-opt="${esc(endOpt.id)}"><span class="tt-ebm">${endOpt.id === 'pass' ? 'Passar' : 'Encerrar<span class="lbl"> turno</span>'}<kbd>Espaço</kbd></span>${next ? `<span class="tt-ebs">${next}</span>` : ''}</button>`
@@ -2886,10 +2925,40 @@ function modalHtml(): string {
   return modal ? `<div class="modal" data-act="closemodal"><div class="mbox" role="dialog"><h3>${esc(modal.title)}</h3><div class="mbody">${modal.html}</div><button data-act="closemodal">Fechar</button></div></div>` : '';
 }
 
+/** Novo (multijogador): o outro jogador fixado em cima pelo clique na faixa de jogadores (null = segue a vez). */
+let focusSeat: P | null = null;
+/** Quem aparece em cima: no 1v1, o oponente; no multijogador, o fixado ou quem está na vez (ou o próximo depois de você). */
+function topSeat(eng: Engine): P {
+  if (!eng.multi) return (1 - view) as P;
+  if (focusSeat !== null && focusSeat !== view && eng.inGame(focusSeat)) return focusSeat;
+  const cur = game?.current?.player;
+  if (cur !== undefined && cur !== view && eng.inGame(cur)) return cur;
+  if (eng.active !== view && eng.inGame(eng.active)) return eng.active;
+  return eng.players(view).find((q) => q !== view) ?? ((view + 1) % eng.np);
+}
+/** Novo (multijogador): faixa com um resumo de cada outro jogador (clique: mostra a mesa dele em cima). */
+function seatsStripHtml(eng: Engine, top: P): string {
+  if (!eng.multi) return '';
+  const vs = eng.cfg.victoryScore;
+  const chips = eng.allP
+    .filter((q) => q !== view)
+    .map((q) => {
+      const s = eng.pl[q];
+      const out = eng.out[q];
+      const units = eng.units().filter((u) => u.controller === q).length;
+      const mate = !eng.isOpp(view, q);
+      const cls = `tt-seat s${q}${q === top ? ' top' : ''}${eng.active === q ? ' active' : ''}${out ? ' out' : ''}${mate ? ' mate' : ''}${focusSeat === q ? ' pinned' : ''}`;
+      const tip = `${s.name}${mate ? ' (seu parceiro)' : ''}: ${s.points}/${vs} pontos, ${s.hand.length} na mão, ${eng.runesOf(q).length} runas, ${units} unidades${out ? ' — saiu da partida' : ''}. Clique para ver a mesa ${focusSeat === q ? 'de quem está na vez' : 'dele em cima'}.`;
+      return `<button type="button" class="${cls}" data-act="focusseat" data-seat="${q}" title="${esc(tip)}" aria-pressed="${q === top}"><b>${esc(s.name)}</b><span class="pts">${s.points}<small>/${vs}</small></span><span class="mini">✋${s.hand.length} · ◆${eng.runesOf(q).length} · ⚔${units}</span>${eng.active === q ? '<i class="tt-onturn">na vez</i>' : ''}${mate ? '<i class="tt-matei">parceiro</i>' : ''}</button>`;
+    })
+    .join('');
+  return `<nav class="tt-seats" aria-label="Jogadores">${chips}</nav>`;
+}
+
 function gameHtml(): string {
   const eng = game!.engine;
   const d = game!.current;
-  const top: P = (1 - view) as P;
+  const top: P = topSeat(eng);
   frame = computeFrame(eng, d);
   const mat = matAttrs(currentMat(gameTrackId()));
   return `<div class="tt${isOtherTurn() ? ' waiting' : ''}${moveSel.length ? ' moving' : ''}${sideOpen ? ' sideopen' : ''}">
@@ -2985,12 +3054,12 @@ function animateArrivals(before: Map<string, Seen> = new Map()) {
         }
       }
       // Burn (e o que mais for do topo do deck direto para o descarte): cartas voando do deck para o descarte
-      const burned: Record<number, number> = { 0: 0, 1: 0 };
+      const burned: Record<number, number> = { 0: 0, 1: 0, 2: 0, 3: 0 };
       for (const o of Object.values(eng.objs)) {
         const prev = motionKeys.get(o.id);
         if (prev && prev.startsWith('mainDeck|') && o.zone === 'trash') burned[o.owner]++;
       }
-      for (const p of [0, 1] as P[]) {
+      for (const p of eng.allP) {
         const n = burned[p];
         if (!n) continue;
         const a = pileOf(p, 'deck');
@@ -3018,15 +3087,18 @@ function animateArrivals(before: Map<string, Seen> = new Map()) {
 }
 
 /** Assento na tela inicial com o deck escolhido (capa, situação, lista). */
-function seatHtml(p: 0 | 1, reports: ReturnType<typeof checkDeck>[]): string {
+function seatHtml(p: number, reports: ReturnType<typeof checkDeck>[]): string {
   const id = settings.decks[p];
   const d = acc.deckById(id);
   const r = reports[p];
   const sd = id.startsWith('my:') ? acc.getDeck(id.slice(3)) : null;
   const lg = cardData(d.legend);
   const ch = cardData(d.champion);
-  const isAi = p === 1 && settings.opponent === 'ai';
-  const who = settings.opponent === 'online' ? 'Jogador' : isAi ? 'Adversário' : `Jogador ${p + 1}`;
+  const isAi = p >= 1 && settings.opponent === 'ai';
+  const m = tableMode();
+  // 2v2: assentos 0+2 (o seu time) × 1+3
+  const mate = m === '2v2' && p === 2;
+  const who = settings.opponent === 'online' ? 'Jogador' : isAi ? (mate ? 'Seu parceiro' : m === 'duel' ? 'Adversário' : `Adversário ${m === '2v2' ? (p === 1 ? 1 : 2) : p}`) : `Jogador ${p + 1}${m === '2v2' ? (p % 2 ? ' (time B)' : ' (time A)') : ''}`;
   const bans = r.banned.length
     ? `<p class="${settings.format === 'padrao' ? 'err' : 'note'}">Banidas no Padrão: ${r.banned.map(esc).join(', ')}${settings.format === 'casual' ? ' (liberadas no Casual)' : ''}</p>`
     : '';
@@ -3036,8 +3108,8 @@ function seatHtml(p: 0 | 1, reports: ReturnType<typeof checkDeck>[]): string {
     .join('');
   const sr = sd ? acc.deckRecord(sd) : null;
   const rec = sr && sr.g ? `<span class="rec" title="Vitórias e derrotas com este deck">${sr.w}V ${sr.l}D</span>` : '';
-  return `<section class="seat mz${p === 1 ? ' opp' : ''}" aria-label="${who}">
-    <div class="seat-top"><span class="seat-who">${who}</span>${isAi ? `<span class="seat-name">IA</span>${aiLevelHtml()}` : `<input id="name${p}" value="${esc(settings.names[p])}" maxlength="20" aria-label="Nome do ${who}">`}</div>
+  return `<section class="seat mz${p % 2 === 1 || (p === 2 && m !== '2v2') ? ' opp' : ''}${mate ? ' mate' : ''}" aria-label="${who}">
+    <div class="seat-top"><span class="seat-who">${who}</span>${isAi ? `<span class="seat-name">${esc(settings.names[p] || 'IA')}</span>${p === 1 ? aiLevelHtml() : ''}` : `<input id="name${p}" value="${esc(settings.names[p])}" maxlength="20" aria-label="Nome do ${who}">`}</div>
     <button type="button" class="cover-btn" data-act="pickdeck" data-seat="${p}" aria-label="Trocar o deck de ${esc(who)}">${coverArt(d.legend, d.champion, sd?.cover)}<span class="cover-swap">Trocar deck</span></button>
     <div class="seat-deck"><b>${esc(d.name)}</b>${rec}
       <span class="muted">${esc(lg.name)} · campeão ${esc(ch.name)} · ${deckSize(d)} cartas</span></div>
@@ -3049,7 +3121,7 @@ function seatHtml(p: 0 | 1, reports: ReturnType<typeof checkDeck>[]): string {
 }
 
 /** Escolha de deck: capas dos starters e dos decks da conta. */
-let pickSeat: 0 | 1 | null = null;
+let pickSeat: number | null = null;
 function pickerHtml(): string {
   if (pickSeat === null) return '';
   const sel = settings.decks[pickSeat];
@@ -3068,7 +3140,7 @@ function pickerHtml(): string {
   };
   const group = (g: 'Starters' | 'Meus decks') => choices.filter((c) => c.group === g).map(item).join('');
   const mine = group('Meus decks');
-  const who = settings.opponent === 'ai' && pickSeat === 1 ? 'da IA' : settings.opponent === 'online' ? 'para jogar' : `do ${pickSeat === 0 ? 'Jogador 1' : 'Jogador 2'}`;
+  const who = settings.opponent === 'ai' && pickSeat > 0 ? `de ${settings.names[pickSeat] || 'IA'}` : settings.opponent === 'online' ? 'para jogar' : `do Jogador ${pickSeat + 1}`;
   return `<div class="modal picker" data-act="closepick"><div class="mbox" role="dialog" aria-label="Escolher deck">
     <div class="pkhead"><h2>Deck ${who}</h2><button type="button" data-act="closepick">Fechar</button></div>
     <h3>Meus decks</h3>${mine ? `<div class="pkgrid">${mine}</div>` : '<p class="muted">Você ainda não tem decks. Monte um, importe um código ou copie um starter em Meus decks.</p>'}
@@ -3084,6 +3156,13 @@ function aiLevelHtml(): string {
   ).join('')}</div>`;
 }
 
+/** Novo (multijogador): as mesas (Core Rules 487-491). */
+const TABLES: { id: GameMode; t: string; s: string }[] = [
+  { id: 'duel', t: '1 contra 1', s: 'Duelo: 8 pontos, 2 campos' },
+  { id: 'ffa3', t: '3 jogadores', s: 'Todos contra todos (Skirmish): 8 pontos, 3 campos' },
+  { id: 'ffa4', t: '4 jogadores', s: 'Todos contra todos (War): 8 pontos, 3 campos' },
+  { id: '2v2', t: '2 contra 2', s: 'Em duplas (Magma Chamber): 11 pontos do time, 3 campos' },
+];
 const MODES: { id: Settings['opponent']; t: string; s: string }[] = [
   { id: 'ai', t: 'Contra a IA', s: 'Treine sozinho, quando quiser' },
   { id: 'online', t: 'Online', s: 'Cada um no seu aparelho' },
@@ -3092,9 +3171,23 @@ const MODES: { id: Settings['opponent']; t: string; s: string }[] = [
 
 function setupHtml(): string {
   const saved = loadSaved();
+  const tm = tableMode();
+  const nSeats = seatsOf(tm);
   const reports = settings.decks.map((i) => checkDeck(acc.deckById(i)));
   const isOn = settings.opponent === 'online';
-  const blocked = reports.some((r) => r.errors.length) || (settings.format === 'padrao' && reports.some((r) => r.banned.length));
+  const used = reports.slice(0, nSeats);
+  // 2v2: companheiros não podem usar a mesma lenda nem os mesmos campos (491.8.h, 491.8.i)
+  const teamClash = (() => {
+    if (tm !== '2v2') return '';
+    for (const [a, b] of [[0, 2], [1, 3]]) {
+      const da = acc.deckById(settings.decks[a]);
+      const db = acc.deckById(settings.decks[b]);
+      // campos repetidos entre parceiros: o motor não deixa os dois porem o mesmo campo em jogo (491.8.i)
+      if (da.legend === db.legend) return `${settings.names[a]} e ${settings.names[b]} são do mesmo time e usam a mesma lenda (no 2v2 não pode).`;
+    }
+    return '';
+  })();
+  const blocked = used.some((r) => r.errors.length) || (settings.format === 'padrao' && used.some((r) => r.banned.length)) || !!teamClash;
   const onlineBox = hubHtml();
   const resumeLabel = saved?.online ? `Voltar para a sala ${esc(saved.online.code)}` : 'Continuar a partida salva';
   const modes = `<nav class="modes" aria-label="Como jogar">
@@ -3103,7 +3196,18 @@ function setupHtml(): string {
       ).join('')}</div>
       <div class="modegroup aux">${tut.homeButton()}<button type="button" class="mode aux" data-act="decks"><b>Meus decks</b><span>Montar, importar e exportar</span></button><button type="button" class="mode aux" data-act="history"><b>Histórico</b><span>Partidas, replays e estatísticas</span></button><button type="button" class="mode aux" data-act="importopen"><b>Abrir replay</b><span>De um arquivo ou relatório</span></button><button type="button" class="mode aux" data-act="challenges"><b>Desafios</b><span>Vença neste turno</span></button><button type="button" class="mode aux ladder" data-act="ladder"><b>Escada</b><span>5 adversários seguidos contra a IA</span></button><button type="button" class="mode aux tour" data-act="tour"><b>Torneio</b><span>Chave ou pontos corridos entre amigos</span></button><button type="button" class="mode aux" data-act="ranking"><b>Ranking</b><span>${rating.rankStore().elo} pontos · amigos online</span></button><button type="button" class="mode aux" data-act="profile"><b>Perfil</b><span>Pontuação, vitórias e decks</span></button><button type="button" class="mode aux meta" data-act="meta"><b>Decks do meta</b><span>Melhores listas de cada lenda</span></button></div>
     </nav>`;
-  const summary = `${settings.opponent === 'ai' ? `Contra a IA (${AI_LEVELS.find((l) => l.id === settings.aiLevel)!.t})` : 'Passa-e-joga'} · ${settings.format === 'padrao' ? 'Padrão' : 'Casual'} · campos ${settings.bfMode === 'random' ? 'sorteados' : 'escolhidos'}`;
+  const summary = `${TABLES.find((t) => t.id === tm)!.t} · ${settings.opponent === 'ai' ? `contra a IA (${AI_LEVELS.find((l) => l.id === settings.aiLevel)!.t})` : 'passa-e-joga'} · ${settings.format === 'padrao' ? 'Padrão' : 'Casual'} · campos ${settings.bfMode === 'random' ? 'sorteados' : 'escolhidos'}`;
+  const tables = isOn || net
+    ? ''
+    : `<div class="tables" role="radiogroup" aria-label="Mesa">${TABLES.map(
+        (t) => `<button type="button" role="radio" class="tbl${tm === t.id ? ' on' : ''}" data-act="table" data-table="${t.id}" aria-checked="${tm === t.id}" title="${esc(t.s)}"><b>${t.t}</b><span>${t.s}</span></button>`,
+      ).join('')}</div>`;
+  const seats =
+    tm === 'duel'
+      ? `${seatHtml(0, reports)}${net ? '' : `<div class="vs" aria-hidden="true"><i class="sigil"></i><span>contra</span></div>${isOn ? hubHtml() : seatHtml(1, reports)}`}`
+      : tm === '2v2'
+        ? `<div class="team">${seatHtml(0, reports)}${seatHtml(2, reports)}</div><div class="vs" aria-hidden="true"><i class="sigil"></i><span>contra</span></div><div class="team">${seatHtml(1, reports)}${seatHtml(3, reports)}</div>`
+        : `${seatHtml(0, reports)}<div class="vs" aria-hidden="true"><i class="sigil"></i><span>contra</span></div><div class="team ffa">${Array.from({ length: nSeats - 1 }, (_, k) => seatHtml(k + 1, reports)).join('')}</div>`;
   return `<header class="topbar"><div class="brand">Riftbound <span>mesa</span></div><div class="turninfo"><button type="button" class="tb-acct" data-act="profile" title="Ver o perfil">${esc(acc.profile().name)} <span>${rating.rankStore().elo}</span></button></div>
     <div class="tb">${musicBoards().length ? `<button type="button" data-act="music" title="Volume da música (N)">${musicIcon()}</button>` : ''}${net ? '<button type="button" data-act="decks">Meus decks</button>' : ''}</div></header>
   <main class="setup home">
@@ -3112,12 +3216,12 @@ function setupHtml(): string {
       ${saved && (saved.saved || saved.online) ? `<div class="resume mz"><span>${saved.online ? 'Você estava numa sala online.' : 'Há uma partida em andamento.'}</span><button class="primary" data-act="resume">${resumeLabel}</button></div>` : ''}
       ${modes}`}
     <form class="form" id="setupform">
-      <div class="faceoff${isOn ? ' is-online' : ''}">
-        ${seatHtml(0, reports)}
-        ${net ? '' : `<div class="vs" aria-hidden="true"><i class="sigil"></i><span>contra</span></div>${isOn ? onlineBox : seatHtml(1, reports)}`}
+      ${tables}
+      <div class="faceoff${isOn ? ' is-online' : ''}${tm !== 'duel' ? ` multi m-${tm}` : ''}">
+        ${seats}
       </div>
       ${isOn ? '' : `<div class="startbar"><button class="primary big" type="submit" ${blocked ? 'disabled' : ''}>Começar partida</button>
-        <span class="${blocked ? 'err' : 'muted'}">${blocked ? 'Algum deck não é válido neste formato. Troque o deck ou o formato.' : summary}</span></div>`}
+        <span class="${blocked ? 'err' : 'muted'}">${blocked ? esc(teamClash || 'Algum deck não é válido neste formato. Troque o deck ou o formato.') : summary}</span></div>`}
       <fieldset class="tablerules"><legend>Regras da mesa</legend>
         <div class="rgrid">
         <div><label for="format">Formato</label>
@@ -3382,8 +3486,9 @@ function render() {
       const jc = el('joincode');
       if (jc) joinCode = jc.value;
       settings = {
-        names: [v('name0').trim() || 'Jogador 1', v('name1', settings.names[1]).trim() || 'Jogador 2'],
-        decks: [settings.decks[0], settings.decks[1]],
+        names: [0, 1, 2, 3].map((i) => v(`name${i}`, settings.names[i]).trim() || (settings.opponent === 'ai' && i ? (i === 1 ? 'IA' : `IA ${i}`) : `Jogador ${i + 1}`)),
+        decks: [...settings.decks],
+        table: settings.table,
         format: v('format', settings.format) as any,
         bfMode: v('bfmode', settings.bfMode) as any,
         privacy: el('privacy0') ? c('privacy0') : settings.privacy,
@@ -3391,8 +3496,7 @@ function render() {
         opponent: settings.opponent,
         aiLevel: settings.aiLevel,
       };
-      if (settings.opponent === 'ai' && (settings.names[1] === 'Jogador 2' || !settings.names[1])) settings.names[1] = 'IA';
-      if (settings.opponent === 'human' && settings.names[1] === 'IA') settings.names[1] = 'Jogador 2';
+      fixSeatNames();
     };
     const jc = document.getElementById('joincode') as HTMLInputElement | null;
     if (jc) {
@@ -3807,8 +3911,22 @@ function onClick(ev: MouseEvent) {
       const form = document.getElementById('setupform') as HTMLFormElement | null;
       form?.onchange?.(new Event('change') as any); // guarda nome e opções antes de redesenhar
       settings.opponent = act.dataset.mode as Settings['opponent'];
-      if (settings.opponent === 'ai' && (settings.names[1] === 'Jogador 2' || !settings.names[1])) settings.names[1] = 'IA';
-      if (settings.opponent === 'human' && settings.names[1] === 'IA') settings.names[1] = 'Jogador 2';
+      fixSeatNames();
+      save();
+      render();
+      return;
+    }
+    if (a === 'focusseat') {
+      const q = Number(act.dataset.seat);
+      focusSeat = focusSeat === q ? null : q;
+      render();
+      return;
+    }
+    if (a === 'table') {
+      const form = document.getElementById('setupform') as HTMLFormElement | null;
+      form?.onchange?.(new Event('change') as any);
+      const m = act.dataset.table as GameMode;
+      if (m in MODE_PLAYERS) settings.table = m;
       save();
       render();
       return;
@@ -3816,7 +3934,7 @@ function onClick(ev: MouseEvent) {
     if (a === 'pickdeck') {
       const form = document.getElementById('setupform') as HTMLFormElement | null;
       form?.onchange?.(new Event('change') as any);
-      pickSeat = act.dataset.seat === '1' ? 1 : 0;
+      pickSeat = Math.max(0, Math.min(3, Number(act.dataset.seat) || 0));
       render();
       return;
     }
@@ -3927,7 +4045,7 @@ function onClick(ev: MouseEvent) {
       if (game?.current) view = game.current.player;
       render();
     } else if (a === 'flip') {
-      view = (1 - view) as P;
+      view = game ? game.engine.nextPlayer(view) : ((1 - view) as P);
       render();
     } else if (a === 'undo') {
       pendingDrop = null;
@@ -4346,9 +4464,26 @@ function resumeOnline(s: { saved: string | null; online?: SavedOnline | null }) 
 function normSettings(s: any): Settings {
   const out = { ...DEFAULTS, ...s } as Settings;
   if (!isAiLevel(out.aiLevel)) out.aiLevel = DEFAULTS.aiLevel;
-  out.decks = (out.decks || DEFAULTS.decks).map((d: any) => (typeof d === 'number' ? `pre:${d}` : String(d))) as [string, string];
+  out.decks = (out.decks || DEFAULTS.decks).map((d: any) => (typeof d === 'number' ? `pre:${d}` : String(d)));
+  // novo (multijogador): sempre 4 assentos guardados
+  for (let i = out.decks.length; i < 4; i++) out.decks.push(DEFAULTS.decks[i]);
+  out.names = [...(out.names || DEFAULTS.names)];
+  for (let i = out.names.length; i < 4; i++) out.names.push(DEFAULTS.names[i]);
+  if (!(out.table in MODE_PLAYERS)) out.table = 'duel';
   return out;
 }
+/** Nomes padrão dos assentos conforme o adversário (IA ou pessoas): "IA", "IA 2"... ou "Jogador N". */
+function fixSeatNames() {
+  for (let i = 1; i < 4; i++) {
+    const n = settings.names[i];
+    const aiName = i === 1 ? 'IA' : `IA ${i}`;
+    if (settings.opponent === 'ai' && (!n || /^Jogador \d$/.test(n))) settings.names[i] = aiName;
+    if (settings.opponent === 'human' && (!n || /^IA( \d)?$/.test(n))) settings.names[i] = `Jogador ${i + 1}`;
+  }
+}
+/** Novo (multijogador): a mesa da próxima partida (online é sempre 1v1). */
+const tableMode = (): GameMode => (settings.opponent === 'online' ? 'duel' : settings.table);
+const seatsOf = (m: GameMode) => MODE_PLAYERS[m];
 
 /** Quando a decisão volta para você (contra a IA ou online): o painel pisca e a aba avisa. */
 let wasMine = true;
@@ -4468,6 +4603,7 @@ function recordIfOver() {
   if (!game || replay || game.engine.winner === null) return;
   if (challengeOf(game)) return; // desafio: o progresso vai para a conta (challenges.ts), não para o histórico
   if (tut.isTut(game)) return; // o tutorial não entra no histórico nem nas estatísticas
+  if (game.engine.multi) return; // novo: partidas de 3-4 jogadores ainda não entram no histórico (ele é de 1v1)
   if (online() && watching()) return;
   // convidado: grava com a partida completa que o anfitrião manda no fim (até ela chegar, espera)
   const full = fullGame();
@@ -4835,6 +4971,10 @@ else start(w.claude?.hot?.data ?? {});
 w.__rb = {
   get game() {
     return game;
+  },
+  /** Responde a decisão atual como um clique (testes de interface: scripts/mpshot.mjs). */
+  answer(ids: string[]) {
+    answer(ids);
   },
   /** Assinatura do que é público (testes online: anfitrião, convidado e espectador têm de bater). */
   sig() {

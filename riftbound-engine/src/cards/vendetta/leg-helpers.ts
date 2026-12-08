@@ -15,9 +15,9 @@ export function* disempowerMe(c: Ctx) {
   return true;
 }
 /** Escolhe uma unidade aliada (no tabuleiro) e a move (destino escolhido). */
-export function* moveFriendlyUnit(c: Ctx, prompt = 'Mover qual unidade sua?') {
+export function* moveFriendlyUnit(c: Ctx, prompt = 'Mover qual unidade aliada?') {
   const g = c.g;
-  const us = g.units().filter((u) => u.controller === c.p);
+  const us = g.units().filter((u) => g.isFriendly(u, c.p));
   if (!us.length) return;
   const [u] = yield* g.chooseObj(c.p, prompt, us);
   if (!u) return;

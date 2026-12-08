@@ -14,7 +14,7 @@ registerCard({
       targets: [
         {
           prompt: 'Demacian Standard: +2 Might neste turno em qual atacante?',
-          filter: (c, o) => o.controller === c.p && o.role === 'attacker' && c.g.bfIndex(o) === c.g.bfIndex(c.self),
+          filter: (c, o) => c.g.isFriendly(o, c.p) && o.role === 'attacker' && c.g.bfIndex(o) === c.g.bfIndex(c.self),
         },
       ],
       resolve: function* (c) {

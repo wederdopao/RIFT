@@ -7,7 +7,7 @@ registerCard({
       spellCostMod: (g, src, card, p, chosen) => {
         const i = g.bfOf(src);
         if (i < 0 || !chosen || g.kind(card) !== 'spell') return undefined;
-        return chosen.some((o) => g.isUnit(o) && o.controller === p && g.bfIndex(o) === i) ? { powerLess: 1 } : undefined;
+        return chosen.some((o) => g.isUnit(o) && g.isFriendly(o, p) && g.bfIndex(o) === i) ? { powerLess: 1 } : undefined;
       },
     },
   ],

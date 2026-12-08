@@ -2401,3 +2401,45 @@ body.tut .tt-endbtn.tut-off { opacity: 0.45; }
 
 /* painel de confirmar: falta escolher a ação (Jogar / Esconder...) */
 .tt-armpick { margin: 4px 0 0; padding: 5px 8px; border: 1px solid var(--gold); border-radius: 4px; color: var(--gold-hi); font: 600 14px var(--f-display); letter-spacing: 0.02em; }
+
+/* ───────────── multijogador (FFA3, FFA4, 2v2) ───────────── */
+:root { --seat0: var(--me); --seat1: #e8866f; --seat2: #b48cf0; --seat3: #e9cb4b; }
+/* tela inicial: escolha da mesa e assentos extras */
+.tables { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 10px; }
+.tbl { text-align: left; display: grid; gap: 2px; padding: 9px 12px; border-radius: 6px; background: rgba(19, 34, 63, 0.75); border: 1px solid var(--line); min-width: 0; }
+.tbl b { font: 700 17px/1.1 var(--f-display); }
+.tbl span { font-size: 0.8em; color: var(--muted); }
+.tbl.on { border-color: var(--gold); background: linear-gradient(180deg, rgba(214, 176, 90, 0.22), rgba(214, 176, 90, 0.06)); }
+.tbl.on b { color: var(--gold-hi); }
+.faceoff.multi .team { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.faceoff.multi .team.ffa { grid-template-columns: minmax(0, 1fr); }
+.faceoff.multi .seat .seat-top { flex-wrap: wrap; }
+.faceoff.multi .seat .cover-btn { max-height: 150px; overflow: hidden; }
+.seat.mate { border-color: var(--me); }
+@media (max-width: 760px) {
+  .tables { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .faceoff.multi { grid-template-columns: minmax(0, 1fr); }
+  .faceoff.multi .vs { display: none; }
+}
+/* mesa: faixa com os outros jogadores (clique fixa quem aparece em cima) */
+.tt-seats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 4px; margin: 6px 0 2px; }
+.tt-seat { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: center; padding: 4px 8px; border-radius: 7px; background: rgba(6, 13, 30, 0.82); border: 1px solid var(--line); border-left: 4px solid var(--sc, var(--them)); text-align: left; min-width: 0; cursor: pointer; }
+.tt-seat b { font: 600 13px/1.15 var(--f-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sc, var(--them)); }
+.tt-seat .pts { font-weight: 700; font-size: 14px; }
+.tt-seat .pts small { color: var(--muted); font-weight: 400; }
+.tt-seat .mini { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
+.tt-seat i { grid-column: 1 / -1; font-style: normal; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold-hi); }
+.tt-seat.top { box-shadow: 0 0 0 1px var(--sc, var(--them)), 0 0 14px rgba(0, 0, 0, 0.5); }
+.tt-seat.pinned::after { content: '📌'; position: absolute; transform: translate(-14px, -6px); font-size: 10px; }
+.tt-seat.active { border-color: var(--gold); }
+.tt-seat.out { opacity: 0.45; text-decoration: line-through; }
+.tt-seat.mate .tt-matei { color: var(--me); }
+.s0 { --sc: var(--seat0); }
+.s1 { --sc: var(--seat1); }
+.s2 { --sc: var(--seat2); }
+.s3 { --sc: var(--seat3); }
+/* campos: as unidades de cada outro jogador ficam num grupo com a cor do assento */
+.tt-who { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: center; padding: 1px 3px 3px; border-radius: 6px; border: 1px dashed var(--sc, var(--them)); position: relative; }
+.tt-whon { position: absolute; top: -8px; left: 6px; font-size: 10px; line-height: 1; padding: 1px 4px; border-radius: 4px; background: var(--felt-2, #0a1426); color: var(--sc, var(--them)); white-space: nowrap; max-width: 90%; overflow: hidden; text-overflow: ellipsis; }
+.tt-who.mate { border-style: solid; }
+.tt-bf.cmate .tt-bfcard { box-shadow: 0 0 0 2px var(--me), 0 0 12px rgba(92, 200, 184, 0.35); }

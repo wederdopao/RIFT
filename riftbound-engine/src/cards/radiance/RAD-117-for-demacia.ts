@@ -14,7 +14,7 @@ registerCard({
       const b = c.targets[0][0];
       const i = b ? g.bfOf(b) : -1;
       if (i < 0) return;
-      for (const u of g.unitsAtBf(i, c.p)) g.giveKw(u, { shield: 2 });
+      for (const u of g.unitsAtBf(i).filter((x) => g.isFriendly(x, c.p))) g.giveKw(u, { shield: 2 });
     },
   },
 });

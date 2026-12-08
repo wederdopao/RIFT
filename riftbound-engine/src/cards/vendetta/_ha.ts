@@ -4,7 +4,6 @@ import { empowerAbilityOf } from '../../engine/script';
 import type { Engine } from '../../engine/engine';
 import type { Cost, P } from '../../engine/types';
 
-export const opp = (p: P): P => (p === 0 ? 1 : 0);
 export const runes = (g: Engine, p: P) => g.runesOf(p).length;
 export const hasDomain = (g: Engine, o: { code: string }, d: string) => !!(g.data(o as any) as any).domains?.includes(d);
 

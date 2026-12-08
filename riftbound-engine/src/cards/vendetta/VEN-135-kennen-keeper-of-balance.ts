@@ -19,7 +19,7 @@ registerCard({
   keywords: { hidden: true },
   mightMod: (g, self) => {
     const i = g.bfIndex(self);
-    return i >= 0 && g.unitsAtBf(i).some((u) => u.controller !== self.controller && u.stunned) ? 2 : 0;
+    return i >= 0 && g.unitsAtBf(i).some((u) => g.isEnemy(u, self.controller) && u.stunned) ? 2 : 0;
   },
   onPlay: [kennenStun],
   triggers: [

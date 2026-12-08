@@ -11,7 +11,7 @@ registerCard({
     resolve: function* (c) {
       const g = c.g;
       const doomed: Obj[] = [];
-      for (const q of [c.p, (1 - c.p) as P]) {
+      for (const q of g.players()) {
         const us = g.units().filter((u) => u.controller === q);
         if (us.length <= 1) continue;
         const [keep] = yield* g.chooseObj(q, 'Cataclysmic Duel: qual unidade sua sobrevive?', us);

@@ -6,7 +6,10 @@ import type { Obj, P } from '../../engine/types';
 // Equip, [Add] e Gold) que o jogador usa no turno (Engine.activationsThisTurn), com ou sem o campo.
 const applies = (g: Engine, src: Obj, holder: Obj, p: P) => {
   const i = g.bfOf(src);
-  return i >= 0 && g.bfs[i].controller === p && g.isGear(holder) && holder.controller === p && g.activationsThisTurn(p, 'gearAbility') === 0;
+  const ctrl = i >= 0 ? g.bfs[i].controller : null;
+  // 2v2: "friendly gear" inclui o do companheiro; "the first" conta as ativações dos dois
+  if (ctrl === null || g.isOpp(ctrl, p) || !g.isGear(holder) || holder.controller !== p) return false;
+  return g.players().filter((q) => !g.isOpp(q, ctrl)).every((q) => g.activationsThisTurn(q, 'gearAbility') === 0);
 };
 registerCard({
   code: 'VEN-161',

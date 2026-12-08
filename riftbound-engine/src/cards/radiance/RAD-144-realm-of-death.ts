@@ -7,8 +7,8 @@ registerCard({
   spell: {
     label: 'Realm of Death',
     targets: [
-      { prompt: 'Realm of Death: unidade inimiga (-2 Might)', filter: (c, o) => o.controller !== c.p },
-      { prompt: 'Realm of Death: unidade aliada (+2 Might)', filter: (c, o) => o.controller === c.p },
+      { prompt: 'Realm of Death: unidade inimiga (-2 Might)', filter: (c, o) => c.g.isEnemy(o, c.p) },
+      { prompt: 'Realm of Death: unidade aliada (+2 Might)', filter: (c, o) => c.g.isFriendly(o, c.p) },
     ],
     resolve: function* (c) {
       const g = c.g;

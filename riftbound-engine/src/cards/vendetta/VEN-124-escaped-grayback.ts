@@ -11,9 +11,9 @@ registerCard({
     extra: {
       label: 'Kill a friendly unit',
       // "a friendly unit" inclui a própria Grayback (sem "another"; como Malzahar, Fanatic)
-      canPay: (c) => c.g.units().some((u) => u.controller === c.p),
+      canPay: (c) => c.g.units().some((u) => c.g.isFriendly(u, c.p)),
       pay: function* (c) {
-        const us = c.g.units().filter((u) => u.controller === c.p);
+        const us = c.g.units().filter((u) => c.g.isFriendly(u, c.p));
         if (!us.length) return false;
         const [k] = yield* c.g.chooseObj(c.p, 'Escaped Grayback: matar qual unidade aliada?', us);
         if (!k) return false;

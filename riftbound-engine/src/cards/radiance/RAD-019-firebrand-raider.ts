@@ -8,7 +8,7 @@ registerCard({
     {
       label: 'Preparar todas as unidades inimigas',
       resolve: function* (c) {
-        for (const u of c.g.units()) if (u.controller !== c.p) c.g.ready(u, c.p);
+        for (const u of c.g.units()) if (c.g.isEnemy(u, c.p)) c.g.ready(u, c.p);
       },
     },
   ],

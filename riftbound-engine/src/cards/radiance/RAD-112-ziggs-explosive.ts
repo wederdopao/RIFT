@@ -21,9 +21,9 @@ registerCard({
       label: 'Matar um gear aliado para +2 de Might',
       optional: 'Matar um gear aliado para ganhar +2 de Might neste turno?',
       cond: (c, ev) => ev.unit?.id === c.self.id,
-      canPayExtra: (c) => c.g.board().some((o) => c.g.isGear(o) && o.controller === c.p),
+      canPayExtra: (c) => c.g.board().some((o) => c.g.isGear(o) && c.g.isFriendly(o, c.p)),
       extraCost: function* (c) {
-        const gs = c.g.board().filter((o) => c.g.isGear(o) && o.controller === c.p);
+        const gs = c.g.board().filter((o) => c.g.isGear(o) && c.g.isFriendly(o, c.p));
         if (!gs.length) return false;
         const [o] = yield* c.g.chooseObj(c.p, 'Ziggs: matar qual gear aliado?', gs);
         if (!o) return false;

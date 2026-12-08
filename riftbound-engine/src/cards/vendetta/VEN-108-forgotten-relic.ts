@@ -14,7 +14,7 @@ function* relicBurn(c: any) {
   const top = empty ? (s.trash.length === 1 ? g.objs[s.trash[0]] : undefined) : top0;
   if (top && g.isUnit(top) && top.zone === 'trash') {
     const m = g.data(top).might;
-    const [u] = yield* g.chooseObj(c.p, 'Forgotten Relic: +Might em qual unidade aliada?', g.units().filter((x: Obj) => x.controller === c.p), 1, 1);
+    const [u] = yield* g.chooseObj(c.p, 'Forgotten Relic: +Might em qual unidade aliada?', g.units().filter((x: Obj) => g.isFriendly(x, c.p)), 1, 1);
     if (u) g.giveMight(u, m);
   }
 }

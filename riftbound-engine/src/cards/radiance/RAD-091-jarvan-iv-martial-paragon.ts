@@ -18,7 +18,7 @@ registerCard({
         if (ev.player !== c.p || !(ev.units || []).includes(c.self.id)) return false;
         const g = c.g;
         const i = g.bfIndex(c.self);
-        return i >= 0 && g.board().some((o) => g.isGear(o) && o.controller === c.p && g.bfIndex(o) === i && !!g.baseKeywords(o).deploy);
+        return i >= 0 && g.board().some((o) => g.isGear(o) && g.isFriendly(o, c.p) && g.bfIndex(o) === i && !!g.baseKeywords(o).deploy);
       },
       resolve: function* (c) { c.g.channel(c.p, 1, true); },
     },

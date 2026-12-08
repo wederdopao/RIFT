@@ -8,8 +8,8 @@ registerCard({
   spell: {
     label: 'Public Execution',
     targets: [
-      { prompt: 'Public Execution: escolha uma unidade aliada', filter: (c, o) => o.controller === c.p },
-      { prompt: 'Public Execution: matar qual unidade inimiga com menos Might?', filter: (c, o) => o.controller !== c.p && !!c.targets[0]?.[0] && c.g.might(o) < c.g.might(c.targets[0][0]) },
+      { prompt: 'Public Execution: escolha uma unidade aliada', filter: (c, o) => c.g.isFriendly(o, c.p) },
+      { prompt: 'Public Execution: matar qual unidade inimiga com menos Might?', filter: (c, o) => c.g.isEnemy(o, c.p) && !!c.targets[0]?.[0] && c.g.might(o) < c.g.might(c.targets[0][0]) },
     ],
     resolve: function* (c) {
       const f = c.targets[0]?.[0];

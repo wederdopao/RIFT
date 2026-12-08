@@ -1,7 +1,7 @@
 import { registerCard } from '../../engine/script';
 import { NO_COST } from '../../engine/types';
 import { E, T, chooseTokenLoc } from '../helpers';
-import { opp, runes, hasDomain, empowerAbility } from './_ha';
+import { runes, hasDomain, empowerAbility } from './_ha';
 
 // Mesmerize
 registerCard({
@@ -12,8 +12,8 @@ registerCard({
     prepare: function* (c) {
       const g = c.g;
       const opts = [
-        ...(g.units().some((u) => u.controller === c.p) ? [{ id: 'hand', label: 'Devolver uma unidade aliada para a mão' }] : []),
-        ...(g.units().some((u) => u.controller !== c.p && !g.untargetableBy(u, c.p)) ? [{ id: 'weak', label: 'Dar -2 Might a uma unidade inimiga neste turno' }] : []),
+        ...(g.units().some((u) => g.isFriendly(u, c.p)) ? [{ id: 'hand', label: 'Devolver uma unidade aliada para a mão' }] : []),
+        ...(g.units().some((u) => g.isEnemy(u, c.p) && !g.untargetableBy(u, c.p)) ? [{ id: 'weak', label: 'Dar -2 Might a uma unidade inimiga neste turno' }] : []),
       ];
       if (!opts.length) return false;
       const [m] = opts.length === 1 ? [opts[0].id] : yield* g.ask(c.p, 'choose', 'Mesmerize: escolha um modo', opts);

@@ -18,8 +18,8 @@ registerCard({
       targets: (c) => [
         {
           prompt: 'Elnuk Herd: +3 de Might em qual unidade aliada?',
-          filter: (cc, o) => o.controller === cc.p,
-          min: c.g.units().some((o) => o.controller === c.p) ? 1 : 0,
+          filter: (cc, o) => cc.g.isFriendly(o, cc.p),
+          min: c.g.units().some((o) => c.g.isFriendly(o, c.p)) ? 1 : 0,
         },
       ],
       resolve: function* (c) {

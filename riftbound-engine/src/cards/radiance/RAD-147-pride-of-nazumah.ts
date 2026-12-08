@@ -11,7 +11,7 @@ registerCard({
       label: "[1], exaurir: uma unidade aliada ganha \"tenho Assault igual ao meu Shield\" neste turno",
       exhaustSelf: true,
       cost: E(1),
-      targets: [{ prompt: 'Pride of Nazumah: qual unidade sua?', filter: (c, o) => o.controller === c.p }],
+      targets: [{ prompt: 'Pride of Nazumah: qual unidade sua?', filter: (c, o) => c.g.isFriendly(o, c.p) }],
       resolve: function* (c) {
         const u = c.targets[0][0];
         if (!u || u.zone !== 'board') return;

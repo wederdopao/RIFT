@@ -9,7 +9,7 @@ registerCard({
       label: 'Exaurir: dar [Tank] a uma unidade aliada neste turno',
       timing: 'action',
       exhaustSelf: true,
-      targets: [{ prompt: 'Shen: dar Tank a qual unidade sua?', filter: (c, o) => o.controller === c.p }],
+      targets: [{ prompt: 'Shen: dar Tank a qual unidade sua?', filter: (c, o) => c.g.isFriendly(o, c.p) }],
       resolve: function* (c) {
         const u = c.targets[0][0];
         if (u) c.g.giveKw(u, { tank: true }, 'turn');

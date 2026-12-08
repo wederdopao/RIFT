@@ -10,7 +10,7 @@ registerCard({
       on: 'die',
       label: 'Buff em uma unidade aliada',
       cond: (c, ev) => {
-        const mine = ((ev.dying || []) as any[]).filter((d) => d.unit && d.controller === c.p);
+        const mine = ((ev.dying || []) as any[]).filter((d) => d.unit && !c.g.isOpp(d.controller, c.p));
         return mine.length > 0 && mine[0].id === ev.obj?.id;
       },
       targets: [T.friendlyUnit('Demacian Illuminators: Buff em qual unidade aliada?')],

@@ -22,7 +22,7 @@ registerCard({
     {
       deathknellExtra: (g, src, p, dying) => {
         const i = g.bfIndex(src);
-        return !!dying && src.zone === 'board' && i >= 0 && p === src.controller && dying.loc?.t === 'bf' && dying.loc.i === i ? 1 : 0;
+        return !!dying && src.zone === 'board' && i >= 0 && !g.isOpp(p, src.controller) && dying.loc?.t === 'bf' && dying.loc.i === i ? 1 : 0;
       },
     },
   ],

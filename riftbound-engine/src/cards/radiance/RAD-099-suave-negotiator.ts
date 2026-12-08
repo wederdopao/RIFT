@@ -11,8 +11,9 @@ registerCard({
       label: 'Você e o oponente compram 1',
       cond: (c, ev) => ev.obj?.id === c.self.id,
       resolve: function* (c) {
+        const q = yield* c.g.chooseOpponent(c.p, 'Suave Negotiator: qual oponente compra 1?');
         yield* c.g.draw(c.p, 1);
-        yield* c.g.draw((1 - c.p) as any, 1);
+        if (q !== undefined) yield* c.g.draw(q, 1);
       },
     },
   ],

@@ -6,9 +6,9 @@ registerCard({
   keywords: { reaction: true },
   mandatoryCost: {
     label: 'Life from Stone: é preciso exaurir uma unidade sua para jogá-lo.',
-    canPay: (g, self, p) => g.units().some((u) => u.controller === p && !u.exhausted),
+    canPay: (g, self, p) => g.units().some((u) => g.isFriendly(u, p) && !u.exhausted),
     pay: function* (c) {
-      const us = c.g.units().filter((u) => u.controller === c.p && !u.exhausted);
+      const us = c.g.units().filter((u) => c.g.isFriendly(u, c.p) && !u.exhausted);
       if (!us.length) return false;
       const [u] = yield* c.g.chooseObj(c.p, 'Life from Stone: exaurir qual unidade sua?', us);
       c.g.exhaust(u);

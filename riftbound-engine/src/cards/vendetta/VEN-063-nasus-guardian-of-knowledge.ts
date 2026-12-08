@@ -1,7 +1,7 @@
 import { registerCard } from '../../engine/script';
 import { NO_COST } from '../../engine/types';
 import { E, T, chooseTokenLoc } from '../helpers';
-import { opp, runes, hasDomain, empowerAbility } from './_ha';
+import { runes, hasDomain, empowerAbility } from './_ha';
 
 // Nasus, Guardian of Knowledge
 registerCard({
@@ -13,7 +13,7 @@ registerCard({
       cond: (c, ev) => {
         const g = c.g;
         const i = g.bfIndex(c.self);
-        return i >= 0 && ev.loc?.t === 'bf' && ev.loc.i === i && ev.controller !== c.p && !!ev.obj && g.isUnit(ev.obj) && c.self.data?.nasusTurn !== g.turn;
+        return i >= 0 && ev.loc?.t === 'bf' && ev.loc.i === i && g.isOpp(ev.controller, c.p) && !!ev.obj && g.isUnit(ev.obj) && c.self.data?.nasusTurn !== g.turn;
       },
       resolve: function* (c) {
         if (c.self.data?.nasusTurn === c.g.turn) return;

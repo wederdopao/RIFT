@@ -12,7 +12,7 @@ registerCard({
   flow: E(5, 'any', 'any'),
   spell: {
     label: 'Shadow Dash',
-    targets: [{ prompt: 'Shadow Dash: mover qual unidade inimiga?', filter: (c, o) => o.controller !== c.p && dests(c, o).length > 0 }],
+    targets: [{ prompt: 'Shadow Dash: mover qual unidade inimiga?', filter: (c, o) => c.g.isEnemy(o, c.p) && dests(c, o).length > 0 }],
     choose: function* (c, ids) {
       const g = c.g;
       const u = g.objs[ids[0]?.[0]];

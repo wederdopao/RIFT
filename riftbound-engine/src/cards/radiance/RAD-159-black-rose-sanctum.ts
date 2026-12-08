@@ -8,7 +8,7 @@ registerCard({
     {
       on: 'die',
       label: 'Jogar uma Recruit de 1 Might na base',
-      controller: (_g, _src, ev) => (ev.controller === 0 || ev.controller === 1 ? ev.controller : null),
+      controller: (_g, _src, ev) => (typeof ev.controller === 'number' ? ev.controller : null),
       cond: (c, ev) => {
         const i = c.g.bfOf(c.self);
         if (i < 0 || ev.loc?.t !== 'bf' || ev.loc.i !== i || !ev.obj || ev.obj.token || !c.g.isUnit(ev.obj)) return false;

@@ -15,7 +15,8 @@ registerCard({
         const g = c.g;
         const i = g.bfIndex(c.self);
         if (i < 0 || c.self.zone !== 'board') return;
-        const opp = (1 - c.p) as any;
+        const opp = yield* g.chooseOpponent(c.p, 'Angler Wyrm: qual oponente move uma unidade?');
+        if (opp === undefined) return;
         const to = { t: 'bf' as const, i };
         const us = g
           .units()

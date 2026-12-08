@@ -8,7 +8,7 @@ registerCard({
   spell: {
     label: 'Improvised Projectile',
     targets: [
-      { prompt: 'Improvised Projectile: qual gear seu?', kind: 'gear', filter: (c, o) => o.controller === c.p },
+      { prompt: 'Improvised Projectile: qual gear seu?', kind: 'gear', filter: (c, o) => c.g.isFriendly(o, c.p) },
       T.unitAtBf('Improvised Projectile: dano em qual unidade num campo?'),
     ],
     resolve: function* (c) {

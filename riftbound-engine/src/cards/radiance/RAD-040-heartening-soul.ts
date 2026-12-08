@@ -8,14 +8,14 @@ registerCard({
     {
       label: 'Preparar uma lenda aliada',
       // "ready a friendly legend": a lenda é alvo (355.10.a); com Neeko pode haver mais de uma
-      targets: [{ prompt: 'Heartening Soul: preparar qual lenda aliada?', kind: 'object', cands: (c) => c.g.legendsOf(c.p) }],
+      targets: [{ prompt: 'Heartening Soul: preparar qual lenda aliada?', kind: 'object', cands: (c) => c.g.players().filter((q) => !c.g.isOpp(q, c.p)).flatMap((q) => c.g.legendsOf(q)) }],
       resolve: function* (c) {
         const l = c.targets[0][0];
         if (l) c.g.ready(l, c.p);
       },
     },
   ],
-  auras: [{ grantActivated: (g, src, holder) => (src.zone === 'board' && g.kind(holder) === 'legend' && holder.controller === src.controller ? [0] : []) }],
+  auras: [{ grantActivated: (g, src, holder) => (src.zone === 'board' && g.kind(holder) === 'legend' && g.isFriendly(holder, src.controller) ? [0] : []) }],
   activated: [
     {
       label: 'Exaurir: +3 de Might a uma unidade neste turno',

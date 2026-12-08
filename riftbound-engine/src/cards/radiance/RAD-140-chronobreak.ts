@@ -40,7 +40,7 @@ registerCard({
       // "its owner plays that unit back to the same location or to their base": o dono escolhe entre o mesmo local e a
       // base dele (356.1.b.1: custo base [0]). Ordem (FAQ do Radiance, 26/10/2026; 303.2.a): cada dono ordena as
       // próprias; as do jogador do turno vêm primeiro, depois as dos outros na ordem de turno; uma de cada vez.
-      const owners = [g.active, ...([0, 1] as P[]).filter((q) => q !== g.active)];
+      const owners = [...g.players(), ...g.allP.filter((q) => !g.players().includes(q))];
       const nextIdx = () => {
         const who = owners.find((q) => back.some((b) => b.owner === q))!;
         const mineB = back.filter((b) => b.owner === who);

@@ -1,7 +1,7 @@
 import { registerCard } from '../../engine/script';
 import { NO_COST } from '../../engine/types';
 import { E, T, chooseTokenLoc } from '../helpers';
-import { opp, runes, hasDomain, empowerAbility } from './_ha';
+import { runes, hasDomain, empowerAbility } from './_ha';
 
 // Renekton, Rage Fueled
 registerCard({
@@ -16,7 +16,7 @@ registerCard({
         const g = c.g;
         const i = g.bfIndex(c.self);
         if (i < 0) return;
-        for (const u of g.unitsAtBf(i).filter((x) => x.controller !== c.p)) g.dealDamage(u, 2, c.self);
+        for (const u of g.unitsAtBf(i).filter((x) => g.isEnemy(x, c.p))) g.dealDamage(u, 2, c.self);
       },
     },
   ],

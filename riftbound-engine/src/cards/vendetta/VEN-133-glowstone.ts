@@ -21,10 +21,8 @@ registerCard({
       },
       prepare: function* (c) {
         const g = c.g;
-        const [q] = yield* g.ask(c.p, 'choose', 'Glowstone: qual jogador ganha o controle?', [
-          { id: String(c.p), label: `${g.pname(c.p)} (você)` },
-          { id: String(1 - c.p), label: g.pname((1 - c.p) as P) },
-        ]);
+        const [q] = yield* g.ask(c.p, 'choose', 'Glowstone: qual jogador ganha o controle?',
+          g.players(c.p).map((p) => ({ id: String(p), label: g.pname(p) + (p === c.p ? ' (você)' : '') })));
         c.data.who = Number(q) as P;
         return true;
       },

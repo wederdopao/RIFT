@@ -22,7 +22,7 @@ registerCard({
       blockPlay: (g, src, card, p) =>
         src.zone === 'board' &&
         g.bfIndex(src) >= 0 &&
-        p !== src.controller &&
+        g.isOpp(p, src.controller) &&
         g.kind(card) === 'spell' &&
         !!src.data?.named &&
         src.data.namedZv === src.zoneVersion &&

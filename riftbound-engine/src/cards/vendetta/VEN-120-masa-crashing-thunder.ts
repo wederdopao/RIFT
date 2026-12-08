@@ -12,7 +12,7 @@ registerCard({
       on: 'play',
       label: 'Masa: Stun numa unidade inimiga num campo',
       cond: (c, ev) => ev.obj?.id === c.self.id && !!ev.data?.paid,
-      targets: [{ prompt: 'Masa: Stun em qual unidade inimiga num campo?', filter: (c, o) => o.controller !== c.p && atBf(c, o) }],
+      targets: [{ prompt: 'Masa: Stun em qual unidade inimiga num campo?', filter: (c, o) => c.g.isEnemy(o, c.p) && atBf(c, o) }],
       resolve: function* (c) {
         const t = c.targets[0][0];
         if (t) c.g.stun(t, c.p);

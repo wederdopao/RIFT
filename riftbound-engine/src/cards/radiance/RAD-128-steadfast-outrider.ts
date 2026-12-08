@@ -9,7 +9,7 @@ registerCard({
   mightMod: (g, self) => {
     const i = g.bfIndex(self);
     if (i < 0) return 0;
-    const n = g.board().filter((o) => o.id !== self.id && o.controller === self.controller && (g.isUnit(o) || g.isGear(o)) && g.bfIndex(o) === i).length;
+    const n = g.board().filter((o) => o.id !== self.id && g.isFriendly(o, self.controller) && (g.isUnit(o) || g.isGear(o)) && g.bfIndex(o) === i).length;
     return n >= 2 ? 2 : 0;
   },
 });

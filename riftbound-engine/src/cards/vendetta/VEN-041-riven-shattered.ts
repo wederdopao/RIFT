@@ -1,7 +1,7 @@
 import { registerCard } from '../../engine/script';
 import { NO_COST } from '../../engine/types';
 import { E, T, chooseTokenLoc } from '../helpers';
-import { opp, runes, hasDomain, empowerAbility } from './_ha';
+import { runes, hasDomain, empowerAbility } from './_ha';
 
 // Riven, Shattered
 registerCard({
@@ -15,7 +15,7 @@ registerCard({
       targets: [
         {
           prompt: 'Riven: dano em qual unidade inimiga aqui?',
-          filter: (c, o) => o.controller !== c.p && c.g.bfIndex(o) >= 0 && c.g.bfIndex(o) === c.g.bfIndex(c.self),
+          filter: (c, o) => c.g.isEnemy(o, c.p) && c.g.bfIndex(o) >= 0 && c.g.bfIndex(o) === c.g.bfIndex(c.self),
         },
       ],
       resolve: function* (c) {

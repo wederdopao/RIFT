@@ -10,9 +10,9 @@ registerCard({
   spell: {
     label: 'Shuriken Flip',
     targets: [
-      { prompt: '2 de dano em qual unidade inimiga num campo? (até 1)', min: 0, max: 1, filter: (c, o) => o.controller !== c.p && c.g.bfIndex(o) >= 0 },
+      { prompt: '2 de dano em qual unidade inimiga num campo? (até 1)', min: 0, max: 1, filter: (c, o) => c.g.isEnemy(o, c.p) && c.g.bfIndex(o) >= 0 },
       // só unidades com algum destino válido (355.4.a)
-      { prompt: 'Shuriken Flip: mover qual unidade aliada?', filter: (c, o) => o.controller === c.p && moveDestinations(c, o).length > 0 },
+      { prompt: 'Shuriken Flip: mover qual unidade aliada?', filter: (c, o) => c.g.isFriendly(o, c.p) && moveDestinations(c, o).length > 0 },
     ],
     choose: function* (c, ids) {
       const g = c.g;

@@ -1,6 +1,5 @@
 import { registerCard } from '../../engine/script';
 import { E } from '../helpers';
-import type { P } from '../../engine/types';
 
 // [1], [Tap]: um oponente adivinha um tipo de carta. Revele o topo do seu deck. Se tem esse tipo, recicle; senão, compre.
 registerCard({
@@ -12,8 +11,9 @@ registerCard({
       exhaustSelf: true,
       resolve: function* (c) {
         const g = c.g;
-        const q = (1 - c.p) as P;
         if (!g.pl[c.p].mainDeck.length) return;
+        const q = yield* g.chooseOpponent(c.p, 'Scrutinizing Scope: qual oponente adivinha?');
+        if (q === undefined) return;
         const [guess] = yield* g.ask(q, 'choose', 'Scrutinizing Scope: adivinhe o tipo da carta do topo', [
           { id: 'unit', label: 'Unidade' },
           { id: 'gear', label: 'Gear' },

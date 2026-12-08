@@ -16,7 +16,10 @@ export function banishTopPlayable(c: Ctx): Obj | undefined {
   // playUntil = turno cujo Ending Phase encerra a permissão: no seu turno antes do Ending Phase, este; no do oponente, o
   // seu próximo (turn + 1); já no seu Ending Phase, o "próximo" é o do seu turno seguinte (turn + 2). playVer: só este
   // objeto (se a carta sair e voltar à zona de banidas, é outro objeto, 124.1).
-  const until = g.active === p ? (g.phase === 'ending' ? g.turn + 2 : g.turn) : g.turn + 1;
+  // multijogador: o seu próximo turno vem depois de `k` turnos (ordem de turno); no seu Ending Phase, depois de uma volta
+  let k = 0;
+  for (let q = g.active; q !== p && k < g.np; q = g.nextPlayer(q)) k++;
+  const until = g.active === p ? (g.phase === 'ending' ? g.turn + g.players().length : g.turn) : g.turn + k;
   o.data = { ...(o.data || {}), playBy: p, playUntil: until, playVer: o.zoneVersion };
   return o;
 }
@@ -31,4 +34,4 @@ export function* chooseMode(c: Ctx, prompt: string, opts: { id: string; label: s
 
 /** Unidades e gear aliados no tabuleiro (exceto `except`). */
 export const friendlyPermanents = (c: Ctx, except?: Obj) =>
-  c.g.board().filter((o) => o.controller === c.p && o !== except && (c.g.isUnit(o) || c.g.isGear(o)));
+  c.g.board().filter((o) => c.g.isFriendly(o, c.p) && o !== except && (c.g.isUnit(o) || c.g.isGear(o)));

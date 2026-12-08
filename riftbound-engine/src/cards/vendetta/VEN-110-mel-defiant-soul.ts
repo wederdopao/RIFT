@@ -29,7 +29,7 @@ registerCard({
       targets: [
         {
           prompt: 'Mel: banir qual unidade inimiga num campo (Might <= 3)?',
-          filter: (c, o) => o.controller !== c.p && atBf(c, o) && c.g.might(o) <= 3,
+          filter: (c, o) => c.g.isEnemy(o, c.p) && atBf(c, o) && c.g.might(o) <= 3,
         },
       ],
       resolve: function* (c) {

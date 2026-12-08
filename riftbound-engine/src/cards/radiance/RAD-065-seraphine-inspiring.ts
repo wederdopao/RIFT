@@ -17,7 +17,7 @@ registerCard({
       cond: (c, ev) => {
         const us: any[] = ev.units || [];
         if (!us.length || us[0]?.id !== ev.obj?.id) return false; // uma vez por exaustão simultânea
-        const n = us.filter((u) => u && u.controller === c.p && c.g.isUnit(u)).length;
+        const n = us.filter((u) => u && c.g.isFriendly(u, c.p) && c.g.isUnit(u)).length;
         return ev.player === c.p && n >= 3 && c.self.data?.serOnce !== key(c.g.turn, c.self.zoneVersion);
       },
       prepare: function* (c) {

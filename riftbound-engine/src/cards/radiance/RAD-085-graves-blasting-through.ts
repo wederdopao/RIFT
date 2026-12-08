@@ -16,7 +16,7 @@ registerCard({
         const i = g.bfIndex(c.self);
         if (i < 0) return;
         const n = g.might(c.self);
-        for (const u of g.unitsAtBf(i).filter((x) => x.controller !== c.p)) g.dealDamage(u, n, c.self);
+        for (const u of g.unitsAtBf(i).filter((x) => g.isEnemy(x, c.p))) g.dealDamage(u, n, c.self);
       },
     },
   ],

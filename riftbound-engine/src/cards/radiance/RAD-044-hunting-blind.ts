@@ -23,7 +23,7 @@ registerCard({
     {
       keywords: (g, src, t) => {
         const i = g.bfIndex(src);
-        return src.zone === 'board' && i >= 0 && t.controller === src.controller && g.isUnit(t) && g.bfIndex(t) === i ? { shield: 2 } : undefined;
+        return src.zone === 'board' && i >= 0 && g.isFriendly(t, src.controller) && g.isUnit(t) && g.bfIndex(t) === i ? { shield: 2 } : undefined;
       },
     },
   ],

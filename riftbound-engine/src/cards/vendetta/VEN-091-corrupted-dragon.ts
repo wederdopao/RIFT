@@ -21,14 +21,14 @@ registerCard({
           prompt: 'Corrupted Dragon: mover quais unidades inimigas daqui (Might 5 ou menos) para a base delas?',
           min: 0,
           max: 99,
-          filter: (c, o) => o.controller !== c.p && c.g.bfIndex(c.self) >= 0 && c.g.bfIndex(o) === c.g.bfIndex(c.self) && c.g.might(o) <= 5,
+          filter: (c, o) => c.g.isEnemy(o, c.p) && c.g.bfIndex(c.self) >= 0 && c.g.bfIndex(o) === c.g.bfIndex(c.self) && c.g.might(o) <= 5,
         },
       ],
       resolve: function* (c) {
         const g = c.g;
         const us = (c.targets[0] || []).filter((u) => u.zone === 'board');
         // um só movimento: todas ao mesmo tempo, cada uma para a base do seu controlador
-        for (const q of [0, 1] as P[]) {
+        for (const q of g.allP) {
           const mine = us.filter((u) => u.controller === q);
           if (mine.length) g.moveUnits(mine, { t: 'base', p: q }, c.p);
         }

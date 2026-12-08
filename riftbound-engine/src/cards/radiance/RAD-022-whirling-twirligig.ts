@@ -15,9 +15,9 @@ registerCard({
     {
       label: 'Matar um gear seu, exaurir: jogar uma ficha Recruit',
       exhaustSelf: true,
-      canPayExtra: (c) => c.g.gearOf(c.p).length > 0,
+      canPayExtra: (c) => c.g.board().filter((o) => c.g.isGear(o) && c.g.isFriendly(o, c.p)).length > 0,
       extraCost: function* (c) {
-        const gs = c.g.gearOf(c.p);
+        const gs = c.g.board().filter((o) => c.g.isGear(o) && c.g.isFriendly(o, c.p));
         if (!gs.length) return false;
         const [o] = yield* c.g.chooseObj(c.p, 'Whirling Twirligig: matar qual gear seu?', gs);
         yield* c.g.killG(o);
@@ -31,9 +31,9 @@ registerCard({
     {
       label: 'Matar uma unidade sua, exaurir: jogar uma ficha Mech de 3',
       exhaustSelf: true,
-      canPayExtra: (c) => c.g.units().some((u) => u.controller === c.p),
+      canPayExtra: (c) => c.g.units().some((u) => c.g.isFriendly(u, c.p)),
       extraCost: function* (c) {
-        const us = c.g.units().filter((u) => u.controller === c.p);
+        const us = c.g.units().filter((u) => c.g.isFriendly(u, c.p));
         if (!us.length) return false;
         const [o] = yield* c.g.chooseObj(c.p, 'Whirling Twirligig: matar qual unidade sua?', us);
         yield* c.g.killG(o);

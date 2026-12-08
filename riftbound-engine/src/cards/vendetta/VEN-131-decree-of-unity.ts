@@ -12,7 +12,7 @@ registerCard({
       {
         prompt: 'Decree of Unity: matar qual unidade ou gear Chaos inimigo?',
         kind: 'permanent',
-        filter: (c, o) => o.controller !== c.p && hasDomain(c.g, o, 'Chaos'),
+        filter: (c, o) => c.g.isEnemy(o, c.p) && hasDomain(c.g, o, 'Chaos'),
       },
     ],
     resolve: function* (c) {

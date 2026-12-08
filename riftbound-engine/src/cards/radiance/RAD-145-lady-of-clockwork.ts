@@ -17,7 +17,7 @@ registerCard({
       optional: 'pagar [1] para escolher um gear aliado (ele vira unit gear com Might = custo de energia)?',
       cond: (c, ev) => ev.player === c.p,
       cost: E(1),
-      targets: [{ prompt: 'Lady of Clockwork: qual gear aliado vira unit gear?', kind: 'gear', filter: (c, o) => o.controller === c.p }],
+      targets: [{ prompt: 'Lady of Clockwork: qual gear aliado vira unit gear?', kind: 'gear', filter: (c, o) => c.g.isFriendly(o, c.p) }],
       // último passo da finalização (depois de escolher o gear e pagar o [1])
       extraCost: function* (c) {
         c.g.endUnitGear(c.self);

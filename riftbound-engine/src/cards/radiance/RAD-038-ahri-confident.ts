@@ -10,7 +10,7 @@ registerCard({
       label: '+1 de Might neste turno',
       cond: (c, ev) => {
         const i = c.g.bfIndex(c.self);
-        return i >= 0 && ev.by === c.p && ev.unit?.controller !== c.p && c.g.bfIndex(ev.unit) === i;
+        return i >= 0 && ev.by === c.p && !!ev.unit && c.g.isEnemy(ev.unit, c.p) && c.g.bfIndex(ev.unit) === i;
       },
       resolve: function* (c) {
         if (c.self.zone === 'board') c.g.giveMight(c.self, 1);

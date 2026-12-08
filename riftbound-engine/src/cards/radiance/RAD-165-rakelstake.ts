@@ -8,7 +8,7 @@ registerCard({
     {
       on: 'play',
       label: 'Predict',
-      controller: (_g, _src, ev) => (ev.player === 0 || ev.player === 1 ? ev.player : null),
+      controller: (_g, _src, ev) => (typeof ev.player === 'number' ? ev.player : null),
       cond: (c, ev) => {
         const l = ev.playLoc ?? ev.loc;
         if (ev.spell || !ev.obj || l?.t !== 'bf' || l.i !== c.g.bfOf(c.self)) return false;

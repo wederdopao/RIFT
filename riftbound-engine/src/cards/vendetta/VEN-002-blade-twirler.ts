@@ -12,7 +12,7 @@ registerCard({
       // o jogador é alvo (355.9.a: "a player"), escolhido ao pôr o gatilho na pilha (355.5), como Bewitching Spirit
       prepare: function* (c) {
         const g = c.g;
-        const [id] = yield* g.ask(c.p, 'choose', 'Blade Twirler: qual jogador faz Burn 1?', ([0, 1] as P[]).map((p) => ({ id: String(p), label: g.pname(p) + (p === c.p ? ' (você)' : '') })));
+        const [id] = yield* g.ask(c.p, 'choose', 'Blade Twirler: qual jogador faz Burn 1?', g.players(c.p).map((p) => ({ id: String(p), label: g.pname(p) + (p === c.p ? ' (você)' : '') })));
         c.data.who = Number(id) as P;
         return true;
       },

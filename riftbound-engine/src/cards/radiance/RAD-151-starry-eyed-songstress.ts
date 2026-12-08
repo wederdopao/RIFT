@@ -4,7 +4,7 @@ import type { Obj, P } from '../../engine/types';
 // RAD-151 Starry-Eyed Songstress — "As an additional cost to play a spell, you may exhaust me and three friendly units
 // to reduce the cost of that spell by [2]." Custo adicional opcional oferecido ao jogar cada spell
 // (Aura.grantOptionalCosts), não habilidade separada.
-const ready = (g: Engine, p: P) => g.units().filter((u) => u.controller === p && !u.exhausted);
+const ready = (g: Engine, p: P) => g.units().filter((u) => g.isFriendly(u, p) && !u.exhausted);
 registerCard({
   code: 'RAD-151',
   auras: [

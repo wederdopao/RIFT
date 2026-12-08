@@ -13,7 +13,7 @@ registerCard({
       targets: [
         {
           prompt: 'Akali: qual unidade aliada num showdown?',
-          filter: (c, o) => o.controller === c.p && !!c.g.showdown && c.g.showdown.bf === c.g.bfIndex(o),
+          filter: (c, o) => c.g.isFriendly(o, c.p) && !!c.g.showdown && c.g.showdown.bf === c.g.bfIndex(o),
         },
       ],
       resolve: function* (c) {

@@ -12,8 +12,12 @@ export const E = (energy: number, ...power: (Domain | 'any')[]): Cost => ({
 export const bfIdx = (c: Ctx) => c.g.bfOf(c.self);
 
 export const atBf = (c: Ctx, o: Obj) => c.g.bfIndex(o) >= 0;
-export const friendly = (c: Ctx, o: Obj) => o.controller === c.p;
-export const enemy = (c: Ctx, o: Obj) => o.controller !== c.p;
+/** "Friendly": controlado por você ou (2v2) pelo seu companheiro de time (491.8.e). "Your"/"you control" = o.controller === c.p. */
+export const friendly = (c: Ctx, o: Obj) => c.g.isFriendly(o, c.p);
+/** "Enemy": controlado por um oponente (no 2v2, o do companheiro não é inimigo). */
+export const enemy = (c: Ctx, o: Obj) => c.g.isEnemy(o, c.p);
+/** Novo (multijogador): controlado por você (texto "your"/"you control"). */
+export const yours = (c: Ctx, o: Obj) => o.controller === c.p;
 
 export const T = {
   unitAtBf: (prompt = 'Escolha uma unidade em um campo de batalha'): TargetSpec => ({

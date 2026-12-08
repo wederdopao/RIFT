@@ -11,10 +11,10 @@ registerCard({
       label: 'Matar uma unidade aliada para custar [2] a menos?',
       flag: 'sacrificed',
       energyMod: -2,
-      canPay: (g, self, p) => g.units().some((u) => u.controller === p),
+      canPay: (g, self, p) => g.units().some((u) => g.isFriendly(u, p)),
       pay: function* (c) {
         const g = c.g;
-        const us = g.units().filter((u) => u.controller === c.p);
+        const us = g.units().filter((u) => g.isFriendly(u, c.p));
         if (!us.length) return false;
         const [u] = yield* g.chooseObj(c.p, 'Dune Devourer: matar qual unidade aliada?', us);
         if (!u) return false;

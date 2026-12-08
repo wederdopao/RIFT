@@ -9,7 +9,7 @@ registerCard({
     label: 'Hexplosive Minefield',
     resolve: function* (c) {
       const g = c.g;
-      const bombs = g.board().filter((o) => o.code === 'TOK-BOMB' && o.controller === c.p);
+      const bombs = g.board().filter((o) => o.code === 'TOK-BOMB' && g.isFriendly(o, c.p));
       const picks = bombs.length ? yield* g.chooseObj(c.p, 'Hexplosive Minefield: matar quantas Bombs suas?', bombs, 0, bombs.length) : [];
       if (!picks.length) return;
       // "that many" = as que de fato morreram por esta instrução (as que as Bombs mortas matam depois não contam)

@@ -20,7 +20,7 @@ registerCard({
         const opts: { id: string; label: string }[] = [];
         if (!used.includes('buff')) opts.push({ id: 'buff', label: 'Dar Buff a mim' });
         // o modo de atordoar tem alvo (355.8): só com uma unidade inimiga que possa ser escolhida
-        if (!used.includes('stun') && g.units().some((u) => u.controller !== c.p)) opts.push({ id: 'stun', label: 'Gastar meu Buff para atordoar uma unidade inimiga' });
+        if (!used.includes('stun') && g.units().some((u) => g.isEnemy(u, c.p))) opts.push({ id: 'stun', label: 'Gastar meu Buff para atordoar uma unidade inimiga' });
         if (!used.includes('ready')) opts.push({ id: 'ready', label: 'Gastar meu Buff para me preparar' });
         const m = yield* chooseMode(c, 'Riven: escolha um', opts);
         if (!m) return false;

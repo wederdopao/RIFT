@@ -11,7 +11,7 @@ registerCard({
     label: 'Decree of Discord',
     targets: (c) => {
       const g = c.g;
-      const basic = (cc: Ctx, o: Obj) => o.controller !== cc.p && hasDomain(cc.g, o, 'Order');
+      const basic = (cc: Ctx, o: Obj) => cc.g.isEnemy(o, cc.p) && hasDomain(cc.g, o, 'Order');
       const n = g.units().filter((u) => basic(c, u) && g.might(u) <= 5).length;
       const specs: TargetSpec[] = [];
       for (let i = 0; i < n; i++)

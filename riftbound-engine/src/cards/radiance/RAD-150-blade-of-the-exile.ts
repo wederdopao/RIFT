@@ -9,7 +9,7 @@ import type { Obj, P } from '../../engine/types';
 // alternativa [Rune] perde o único pip e sai de graça; exaurir uma unidade não é power e continua inteiro (RiftJudge
 // #10704, Blade of the Ruined King).
 const RUNE = E(0, 'any');
-const readyFriends = (g: Engine, p: P): Obj[] => g.units().filter((u: Obj) => u.controller === p && !u.exhausted);
+const readyFriends = (g: Engine, p: P): Obj[] => g.units().filter((u: Obj) => g.isFriendly(u, p) && !u.exhausted);
 registerCard({
   code: 'RAD-150',
   equipCost: NO_COST,

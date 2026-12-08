@@ -9,7 +9,7 @@ registerCard({
     {
       label: 'Matar uma unidade ou gear seu como custo adicional?',
       flag: 'killed',
-      canPay: (g, self, p) => g.board().some((o) => o.controller === p && (g.isUnit(o) || g.isGear(o))),
+      canPay: (g, self, p) => g.board().some((o) => g.isFriendly(o, p) && (g.isUnit(o) || g.isGear(o))),
       pay: function* (c) {
         const list = friendlyPermanents(c);
         if (!list.length) return false;

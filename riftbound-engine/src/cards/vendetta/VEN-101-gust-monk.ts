@@ -7,7 +7,7 @@ import { E, T } from '../helpers';
 // "banish a card from any trash to ..." é custo dentro da instrução no começo do efeito do gatilho: pago ao pô-lo na
 // pilha (Core Rules 204.3.a, 740.4.a.2) e não é alvo (355.10.c.1); sem carta em nenhum descarte, o gatilho não vai
 // para a pilha. A unidade é alvo, escolhida ao finalizar.
-const trashCards = (g: Engine) => [...g.pl[0].trash, ...g.pl[1].trash].map((id) => g.objs[id]);
+const trashCards = (g: Engine) => g.allP.flatMap((q) => g.pl[q].trash).map((id) => g.objs[id]);
 
 registerCard({
   code: 'VEN-101',

@@ -9,9 +9,9 @@ registerCard({
       label: 'matar uma unidade sua para Mordekaiser ser curado, exaurido e chamado de volta',
       optional: true,
       applies: (g, self, dying) =>
-        dying.id === self.id && self.data?.mordTurn !== g.turn && g.units().some((u) => u.controller === self.controller && u.id !== self.id),
+        dying.id === self.id && self.data?.mordTurn !== g.turn && g.units().some((u) => g.isFriendly(u, self.controller) && u.id !== self.id),
       apply: function* (g, self, dying) {
-        const others = g.units().filter((u) => u.controller === self.controller && u.id !== self.id);
+        const others = g.units().filter((u) => g.isFriendly(u, self.controller) && u.id !== self.id);
         if (!others.length) return false;
         const [v] = yield* g.chooseObj(self.controller, 'Mordekaiser: matar qual unidade sua?', others);
         self.data = { ...(self.data || {}), mordTurn: g.turn };

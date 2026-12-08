@@ -7,7 +7,7 @@ registerCard({
   onPlay: [{ label: 'Jogar uma ficha Bomb', resolve: function* (c) { yield* playBomb(c); } }],
   auras: [
     {
-      bonusDamage: (g, src, target, source) => (src.zone === 'board' && source && g.isGear(source) && source.controller === src.controller ? 1 : 0),
+      bonusDamage: (g, src, target, source) => (src.zone === 'board' && source && g.isGear(source) && g.isFriendly(source, src.controller) ? 1 : 0),
     },
   ],
 });

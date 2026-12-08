@@ -1,7 +1,7 @@
 import { registerCard } from '../../engine/script';
 import { NO_COST } from '../../engine/types';
 import { E, T, chooseTokenLoc } from '../helpers';
-import { opp, runes, hasDomain, empowerAbility } from './_ha';
+import { runes, hasDomain, empowerAbility } from './_ha';
 
 // Astral Heron
 // "When you play your first card each turn, if I'm at a battlefield, the next card you play this turn costs [2][Rune][Rune]

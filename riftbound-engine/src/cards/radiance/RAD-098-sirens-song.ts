@@ -8,7 +8,7 @@ registerCard({
   keywords: { reaction: true },
   spell: {
     label: "Siren's Song",
-    targets: [{ prompt: "Siren's Song: mover qual unidade inimiga que se moveu neste turno?", filter: (c, o) => o.controller !== c.p && c.g.movesThisTurn(o) > 0 }],
+    targets: [{ prompt: "Siren's Song: mover qual unidade inimiga que se moveu neste turno?", filter: (c, o) => c.g.isEnemy(o, c.p) && c.g.movesThisTurn(o) > 0 }],
     // o destino do movimento é escolhido ao jogar, junto com o alvo (355.4)
     choose: function* (c, ids) {
       const g = c.g;

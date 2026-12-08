@@ -1,7 +1,7 @@
 import { registerCard } from '../../engine/script';
 import { NO_COST } from '../../engine/types';
 import { E, T, chooseTokenLoc } from '../helpers';
-import { opp, runes, hasDomain, empowerAbility } from './_ha';
+import { runes, hasDomain, empowerAbility } from './_ha';
 
 // Tomb-Raider Barbara
 registerCard({
@@ -12,7 +12,7 @@ registerCard({
       prepare: function* (c) {
         return runes(c.g, c.p) >= 7;
       },
-      targets: [{ prompt: 'Tomb-Raider Barbara: qual gear inimigo?', kind: 'gear', filter: (c, o) => o.controller !== c.p }],
+      targets: [{ prompt: 'Tomb-Raider Barbara: qual gear inimigo?', kind: 'gear', filter: (c, o) => c.g.isEnemy(o, c.p) }],
       resolve: function* (c) {
         const o = c.targets[0][0];
         if (!o) return;

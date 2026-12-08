@@ -5,7 +5,7 @@ import type { Obj } from '../../engine/types';
 // Bottled Constellation — "At the start of your Main Phase, you may kill 3 other friendly units and/or gear to score 1
 // point." Matar as 3 é o custo do gatilho (logo depois do "you may"): pago ao pô-lo na pilha (383.3.b, 383.3.b.1).
 const others = (c: Ctx): Obj[] =>
-  c.g.board().filter((o) => o.controller === c.p && o.id !== c.self.id && (c.g.isUnit(o) || c.g.isGear(o)));
+  c.g.board().filter((o) => c.g.isFriendly(o, c.p) && o.id !== c.self.id && (c.g.isUnit(o) || c.g.isGear(o)));
 
 registerCard({
   code: 'VEN-067',

@@ -20,7 +20,7 @@ registerCard({
         return true;
       },
       resolve: function* (c) {
-        for (const q of [c.p, (1 - c.p) as P]) {
+        for (const q of c.g.players()) {
           if (c.data.mode === 'discard') yield* c.g.discard(q, 1, 'Minah Swiftfoot: descarte 1');
           else yield* c.g.draw(q, 1);
         }

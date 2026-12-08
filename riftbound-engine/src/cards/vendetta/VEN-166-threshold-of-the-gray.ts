@@ -11,7 +11,7 @@ registerCard({
       cond: (c, ev) => ev.bf === c.g.bfOf(c.self),
       resolve: function* (c) {
         const ev = c.ev!;
-        for (const p of [ev.attacker, ev.defender]) if (p === 0 || p === 1) c.g.addResources(p, 1, []);
+        for (const p of [ev.attacker, ev.defender]) if (typeof p === 'number') c.g.addResources(p, 1, []);
       },
     },
   ],

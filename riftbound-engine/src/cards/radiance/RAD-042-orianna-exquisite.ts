@@ -6,6 +6,6 @@ registerCard({
   keywords: { shield: 1 },
   noCombatDamage: (g, self) => {
     const loc = g.locOf(self);
-    return !g.gearOf(self.controller).some((o) => g.locEq(g.locOf(o), loc));
+    return !g.players().filter((q) => !g.isOpp(q, self.controller)).flatMap((q) => g.gearOf(q)).some((o) => g.locEq(g.locOf(o), loc));
   },
 });

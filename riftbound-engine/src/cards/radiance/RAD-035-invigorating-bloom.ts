@@ -18,9 +18,9 @@ registerCard({
     {
       label: 'Exaurir uma unidade Mighty sua, exaurir: comprar 1',
       exhaustSelf: true,
-      canPayExtra: (c) => c.g.units().some((u) => u.controller === c.p && !u.exhausted && c.g.isMighty(u)),
+      canPayExtra: (c) => c.g.units().some((u) => c.g.isFriendly(u, c.p) && !u.exhausted && c.g.isMighty(u)),
       extraCost: function* (c) {
-        const us = c.g.units().filter((u) => u.controller === c.p && !u.exhausted && c.g.isMighty(u));
+        const us = c.g.units().filter((u) => c.g.isFriendly(u, c.p) && !u.exhausted && c.g.isMighty(u));
         if (!us.length) return false;
         const [u] = yield* c.g.chooseObj(c.p, 'Invigorating Bloom: exaurir qual unidade Mighty sua?', us);
         c.g.exhaust(u);

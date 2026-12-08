@@ -8,7 +8,7 @@ registerCard({
   auras: [
     {
       moveCost: (g, src, units, to, mover) =>
-        src.zone === 'board' && to.t === 'bf' && to.i === g.bfIndex(src) && mover !== src.controller ? { energy: 1, power: [[...DOMAINS]] } : undefined,
+        src.zone === 'board' && to.t === 'bf' && to.i === g.bfIndex(src) && g.isOpp(mover, src.controller) ? { energy: 1, power: [[...DOMAINS]] } : undefined,
     },
   ],
   triggers: [

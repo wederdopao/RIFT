@@ -5918,7 +5918,10 @@ export class Engine {
     // campos: cada jogador usa 1 dos 3 (487.5, 489.5); no FFA4 e 2v2, quem começa não traz campo (3 campos)
     const bring = this.allP.filter((p) => !(this.np === 4 && p === this.first));
     for (const p of bring) {
-      const opts = this.cfg.decks[p].battlefields;
+      // 2v2: parceiros não usam o mesmo campo (491.8.i) — o que o parceiro já pôs em jogo fica de fora da escolha
+      const taken = this.bfs.filter((b) => !this.isOpp(b.owner, p)).map((b) => this.objs[b.objId].code);
+      const all = this.cfg.decks[p].battlefields;
+      const opts = all.filter((c) => !taken.includes(c)).length ? all.filter((c) => !taken.includes(c)) : all;
       let code = opts[this.rng.int(opts.length)];
       if (this.cfg.battlefieldMode === 'choose' && opts.length > 1) {
         const ids = yield* this.ask(p, 'setup', `${this.pname(p)}: escolha o seu campo de batalha`, opts.map((c) => ({ id: c, label: cardData(c).name })));

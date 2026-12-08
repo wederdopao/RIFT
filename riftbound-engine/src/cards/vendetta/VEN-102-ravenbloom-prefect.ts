@@ -11,7 +11,7 @@ registerCard({
       on: 'play',
       label: 'Ravenbloom Prefect: banir-me para banir o gear',
       optional: 'Ravenbloom Prefect: banir a si mesmo para banir o gear?',
-      cond: (c, ev) => !!ev.obj && ev.player !== c.p && ev.obj.id !== c.self.id && c.g.isGear(ev.obj),
+      cond: (c, ev) => !!ev.obj && c.g.isOpp(ev.player, c.p) && ev.obj.id !== c.self.id && c.g.isGear(ev.obj),
       canPayExtra: (c) => c.self.zone === 'board',
       extraCost: function* (c) {
         if (c.self.zone !== 'board') return false;

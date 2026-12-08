@@ -11,7 +11,8 @@ import { empowerSpecs, getScript, isImplemented } from '../engine/script';
 import { allCards, cardData, hasCard, kindOf } from '../engine/db';
 import metaPrior from '../data/metaprior.json';
 
-const opp = (p: P): P => (1 - p) as P;
+/** O próximo oponente de p na ordem de turno (no 1v1, o outro jogador). */
+const nextOpp = (e: Engine, p: P): P => e.opponents(p)[0] ?? (1 - p);
 
 // ───────────────────────────── níveis ─────────────────────────────
 export type AiLevel = 'easy' | 'normal' | 'hard';
@@ -172,7 +173,10 @@ function oppPrior(legend: string): [string, number][] {
  * Determinístico pela semente: a mesma mão imaginada em todas as linhas que se comparam.
  */
 function guessOppCards(e: Engine, me: P, seed: number) {
-  const o = opp(me);
+  // multijogador: a mão de cada outro jogador é escondida (no 2v2, até a do companheiro, 491.8.f)
+  for (const o of e.players(me).filter((q) => q !== me)) guessHand(e, o, seed + o * 7919);
+}
+function guessHand(e: Engine, o: P, seed: number) {
   const legend = e.legendsOf(o)[0];
   const prior = legend ? oppPrior(legend.code) : [];
   if (!prior.length) return;
@@ -271,7 +275,7 @@ const SLOW_RE = /channel|\[add\]|hold|defend|ready (?:up to )?\d+ runes?|xp|recy
 const DOM_BIAS: Record<string, number> = { Fury: 1, Chaos: 0.5, Body: 0.5, Order: 0, Calm: -0.5, Mind: -0.5 };
 const archCache = new Map<string, Archetype>();
 export function oppArchetype(e: Engine, me: P): Archetype {
-  const o = opp(me);
+  const o = nextOpp(e, me);
   const legends = e.legendsOf(o);
   const s = e.pl[o];
   const seen = [...s.trash, ...s.banish, ...e.board().filter((x) => x.owner === o && !x.token && (e.isUnit(x) || e.isGear(x))).map((x) => x.id)]
@@ -377,11 +381,10 @@ function permanentValue(e: Engine, o: Obj): number {
   let v = Math.max(5, W.gearBase + cost * W.gearPerCost) + engine + emp; // um gear barato também vale mais que ficar na mão
   const i = e.bfIndex(o);
   if (i >= 0 && e.activeKw(o).deploy) {
-    // Deploy: morre quando o oponente segura este campo
-    const foe = opp(o.controller);
+    // Deploy: morre quando um oponente segura este campo
     const b = e.bfs[i];
-    if (b.controller === foe && e.unitsAtBf(i, foe).length) v *= 0.25;
-    else if (defenseAt(e, i, o.controller) < reach(e, i, foe)) v *= 0.6;
+    if (b.controller !== null && e.isOpp(b.controller, o.controller) && e.unitsAtBf(i, b.controller).length) v *= 0.25;
+    else if (defenseAt(e, i, o.controller) < maxReach(e, i, o.controller)) v *= 0.6;
   }
   return v;
 }
@@ -406,8 +409,8 @@ export interface EvalOpts {
 
 /** Quanto a mesa vale para `me` (positivo = bom). */
 export function evaluate(e: Engine, me: P, opts: EvalOpts = {}): number {
-  if (e.winner === me) return 1e6;
-  if (e.winner === opp(me)) return -1e6;
+  if (e.winner !== null) return e.won(me) ? 1e6 : -1e6;
+  if (e.out[me]) return -1e6;
   const vs = e.cfg.victoryScore!;
   const arch = W.arch ? opts.arch ?? 'mid' : 'mid';
   const myopic = !!opts.myopic;
@@ -448,7 +451,7 @@ export function evaluate(e: Engine, me: P, opts: EvalOpts = {}): number {
       if (myTurnEnding && p !== me && !myopic) return (v += 100);
       v += 55;
       if (myopic) return;
-      if (defenseAt(e, i, p) < reach(e, i, opp(p))) v -= contested;
+      if (defenseAt(e, i, p) < maxReach(e, i, p)) v -= contested;
       else v += 5;
     });
     // fim do meu turno: Reactions/Actions na mão com runas prontas para pagar valem mais (posso responder no turno do
@@ -467,17 +470,28 @@ export function evaluate(e: Engine, me: P, opts: EvalOpts = {}): number {
     }
     return v;
   };
-  let score = side(me) - side(opp(me));
+  // multijogador: no 2v2, o meu time contra o outro; no FFA, eu contra uma mistura do oponente mais forte com a média
+  // (todos querem ganhar, mas o mais perto da vitória é o perigo)
+  let score: number;
+  const foes = e.opponents(me);
+  if (!e.multi) score = side(me) - side(foes[0] ?? 1 - me);
+  else if (e.cfg.mode === '2v2') score = [me, ...e.teammates(me)].reduce((t, q) => t + side(q), 0) - foes.reduce((t, q) => t + side(q), 0);
+  else {
+    const vals = foes.map((q) => side(q));
+    score = side(me) - (vals.length ? 0.6 * Math.max(...vals) + 0.4 * (vals.reduce((a, b) => a + b, 0) / vals.length) : 0);
+  }
   // o oponente vai pontuar os campos que segura no começo do turno dele: se isso fecha a partida, é quase derrota; se o
-  // deixa a um ponto e ele ainda consegue conquistar todos os outros campos no turno dele, também
+  // deixa a um ponto e ele ainda consegue conquistar todos os outros campos no turno dele, também (multijogador: cada
+  // oponente antes do meu próximo turno)
   if (myTurnEnding && !myopic) {
-    const o = opp(me);
-    const held = e.bfs.filter((b, i) => b.controller === o && e.unitsAtBf(i, o).length).length;
-    const pts = e.pl[o].points + held;
-    if (pts >= vs) score -= 5e5;
-    else if (held && pts === vs - 1) {
-      const open = e.bfs.filter((b, i) => !(b.controller === o && e.unitsAtBf(i, o).length) && defenseAt(e, i, me) < reach(e, i, o)).length;
-      if (held + open >= e.bfs.length) score -= 400;
+    for (const o of foes) {
+      const held = e.bfs.filter((b, i) => b.controller === o && e.unitsAtBf(i, o).length).length;
+      const pts = e.pl[o].points + held;
+      if (pts >= vs) score -= 5e5;
+      else if (held && pts === vs - 1) {
+        const open = e.bfs.filter((b, i) => !(b.controller === o && e.unitsAtBf(i, o).length) && defenseAt(e, i, me) < reach(e, i, o)).length;
+        if (held + open >= e.bfs.length) score -= 400;
+      }
     }
   }
   return score;
@@ -502,6 +516,13 @@ function reach(e: Engine, i: number, q: P): number {
     }
   }
   return t;
+}
+
+/** Maior `reach` de um oponente de p contra o campo i (multijogador: o oponente mais perigoso). */
+function maxReach(e: Engine, i: number, p: P): number {
+  let m = 0;
+  for (const q of e.opponents(p)) m = Math.max(m, reach(e, i, q));
+  return m;
 }
 
 /** Might sem os efeitos que acabam no fim do turno ou do combate. */
@@ -904,10 +925,12 @@ function* continueTurn(search: Search, r: Res, me: P, prof: Profile, until: numb
  * palavras-chave, gatilhos, empates.
  */
 function oppTurnValue(start: (path: Step[]) => Stepper | null, path: Step[], me: P, opts: EvalOpts, until: number, plays = 0): number | null {
-  const o = opp(me);
-  // 1. até a primeira decisão de ação do oponente (a IA encerra o turno; o resto pela política rápida)
+  // 1. até a primeira decisão de ação do oponente (a IA encerra o turno; o resto pela política rápida). Multijogador: o
+  //    próximo a jogar depois de mim (no 2v2 é sempre um oponente; no FFA, o oponente seguinte)
   let sim = start(path);
   if (!sim) return null;
+  const o = sim.e.nextPlayer(me);
+  if (!sim.e.isOpp(me, o)) return null;
   const pre = [...path];
   for (let i = 0; i < 300; i++) {
     const d = sim.cur;
@@ -949,7 +972,7 @@ function oppTurnValue(start: (path: Step[]) => Stepper | null, path: Step[], me:
       const d = sim.cur;
       if (!d || sim.e.winner !== null) break;
       if (d.prompt === '__horizon' && d.player === o) break;
-      if (d.kind === 'action' && d.player === me) break;
+      if (d.kind === 'action' && d.player !== o) break; // o turno dele acabou
       let a: Answer;
       if (d.kind === 'action' && d.player === o) {
         if (!played) {

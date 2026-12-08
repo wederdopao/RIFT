@@ -19,7 +19,7 @@ registerCard({
         const g = c.g;
         const host = c.ev!.unit as Obj;
         if (host.zone !== 'board' || c.self.attachedTo !== host.id) return;
-        const cands = g.units().filter((u) => u.controller === host.controller && u.id !== host.id);
+        const cands = g.units().filter((u) => g.isFriendly(u, host.controller) && u.id !== host.id);
         if (!cands.length) return;
         const [pick] = yield* g.chooseObj(c.p, 'Shady Spectacles: copiar qual outra unidade aliada?', cands);
         if (pick) g.becomeCopy(host, pick, c.self);

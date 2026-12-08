@@ -10,7 +10,8 @@ registerCard({
     label: 'Decree of Strength',
     resolve: function* (c) {
       const g = c.g;
-      const opp = (1 - c.p) as P;
+      const opp = yield* g.chooseOpponent(c.p, 'Decree of Strength: qual oponente revela a mão?');
+      if (opp === undefined) return;
       const hand = g.pl[opp].hand.map((id) => g.objs[id]);
       g.say(`${g.pname(opp)} revela a mão: ${hand.map((o) => g.name(o)).join(', ') || 'vazia'}.`, opp);
       const cands = hand.filter((o) => hasDomain(g, o, 'Mind'));

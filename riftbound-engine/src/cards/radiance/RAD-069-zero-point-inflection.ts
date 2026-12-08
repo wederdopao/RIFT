@@ -1,5 +1,4 @@
 import { registerCard } from '../../engine/script';
-import type { P } from '../../engine/types';
 
 // Quando você joga uma carta, compre 2. Quando você compra 1+ cartas com 9+ outras na mão: descarte a mão, mate isto,
 // um oponente marca 1 ponto.
@@ -36,7 +35,8 @@ registerCard({
         const g = c.g;
         g.discardObjs(c.p, g.pl[c.p].hand.map((id) => g.objs[id]));
         if (c.self.zone === 'board') yield* g.killG(c.self);
-        g.gainPoints((1 - c.p) as P, 1, 'Zero Point Inflection');
+        const q = yield* g.chooseOpponent(c.p, 'Zero Point Inflection: qual oponente marca 1 ponto?');
+        if (q !== undefined) g.gainPoints(q, 1, 'Zero Point Inflection');
       },
     },
   ],

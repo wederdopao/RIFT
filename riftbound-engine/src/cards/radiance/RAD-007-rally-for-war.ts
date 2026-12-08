@@ -6,7 +6,7 @@ import type { P } from '../../engine/types';
 // "Choose" = alvo (355.7), escolhido ao jogar; campo inimigo = controlado pelo oponente; ocupado = com alguma unidade
 // (170.11.a; como OGN-161/SFD-093). Se na resolução o campo deixou de ser inimigo ou ocupado, o alvo é ilegal e o spell
 // não faz nada (359.3.e). O critério fica em `filter` porque é ele que o motor confere de novo na resolução.
-const enemyOccupied = (g: Engine, p: P, i: number) => i >= 0 && g.bfs[i].controller === ((1 - p) as P) && g.unitsAtBf(i).length > 0;
+const enemyOccupied = (g: Engine, p: P, i: number) => i >= 0 && g.bfs[i].controller !== null && g.isOpp(g.bfs[i].controller!, p) && g.unitsAtBf(i).length > 0;
 registerCard({
   code: 'RAD-007',
   canPlay: (g, self, p) => g.bfs.some((_, i) => enemyOccupied(g, p, i)),

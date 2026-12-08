@@ -8,10 +8,10 @@ registerCard({
   code: 'RAD-051',
   mandatoryCost: {
     label: 'Parallel Convergence: é preciso devolver uma unidade sua à mão para jogá-lo.',
-    canPay: (g, self, p) => g.units().some((u) => u.controller === p),
+    canPay: (g, self, p) => g.units().some((u) => g.isFriendly(u, p)),
     pay: function* (c) {
       const tgt = c.targets[0]?.[0];
-      const us = c.g.units().filter((u) => u.controller === c.p && u.id !== tgt?.id);
+      const us = c.g.units().filter((u) => c.g.isFriendly(u, c.p) && u.id !== tgt?.id);
       if (!us.length) return false;
       const [u] = yield* c.g.chooseObj(c.p, 'Parallel Convergence: devolver qual unidade sua à mão?', us);
       c.g.returnToHand(u);
@@ -24,7 +24,7 @@ registerCard({
       {
         ...T.unitAtBf('Parallel Convergence: 5 de dano em qual unidade num campo?'),
         // na resolução a unidade já foi devolvida: só confere o local (o custo já foi pago)
-        filter: (c, o) => c.g.bfIndex(o) >= 0 && (!!c.item || c.g.units().some((u) => u.controller === c.p && u.id !== o.id)),
+        filter: (c, o) => c.g.bfIndex(o) >= 0 && (!!c.item || c.g.units().some((u) => c.g.isFriendly(u, c.p) && u.id !== o.id)),
       },
     ],
     resolve: function* (c) {

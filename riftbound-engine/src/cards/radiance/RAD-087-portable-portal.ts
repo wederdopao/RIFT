@@ -19,7 +19,7 @@ registerCard({
   ],
   auras: [
     {
-      keywords: (g, src, t) => (g.isUnit(t) && t.controller === src.controller && g.bfIndex(src) >= 0 && g.bfIndex(t) === g.bfIndex(src) ? { ganking: true } : undefined),
+      keywords: (g, src, t) => (g.isUnit(t) && g.isFriendly(t, src.controller) && g.bfIndex(src) >= 0 && g.bfIndex(t) === g.bfIndex(src) ? { ganking: true } : undefined),
     },
   ],
 });

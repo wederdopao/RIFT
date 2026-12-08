@@ -9,7 +9,7 @@ registerCard({
     {
       on: 'exhaust',
       label: '+1 de Might neste turno',
-      cond: (c, ev) => ev.obj?.id !== c.self.id && ev.obj?.controller === c.p && c.g.isUnit(ev.obj),
+      cond: (c, ev) => ev.obj?.id !== c.self.id && !!ev.obj && c.g.isFriendly(ev.obj, c.p) && c.g.isUnit(ev.obj),
       resolve: function* (c) { if (c.self.zone === 'board') c.g.giveMight(c.self, 1); },
     },
   ],
@@ -17,10 +17,10 @@ registerCard({
     {
       label: 'Exaurir uma unidade aliada: preparar uma unidade (1x por turno)',
       condition: (g, self) => self.data?.rivenTurn !== g.turn,
-      canPayExtra: (c) => c.g.units().some((u) => u.controller === c.p && !u.exhausted),
+      canPayExtra: (c) => c.g.units().some((u) => c.g.isFriendly(u, c.p) && !u.exhausted),
       extraCost: function* (c) {
         const g = c.g;
-        const us = g.units().filter((u) => u.controller === c.p && !u.exhausted);
+        const us = g.units().filter((u) => g.isFriendly(u, c.p) && !u.exhausted);
         if (!us.length) return false;
         const [u] = yield* g.chooseObj(c.p, 'Riven: exaurir qual unidade aliada?', us);
         if (!u) return false;

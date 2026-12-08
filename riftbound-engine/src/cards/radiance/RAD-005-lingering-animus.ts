@@ -4,7 +4,7 @@ import { registerCard } from '../../engine/script';
 registerCard({
   code: 'RAD-005',
   entersReady: (g, self) => {
-    const s = g.pl[self.controller];
-    return (s.unitDeaths || 0) + (s.gearDeaths || 0) > 0;
+    // aliado: seu ou do companheiro (2v2)
+    return g.players().some((q) => !g.isOpp(q, self.controller) && (g.pl[q].unitDeaths || 0) + (g.pl[q].gearDeaths || 0) > 0);
   },
 });

@@ -19,7 +19,7 @@ registerCard({
           min: 0,
           filter: (c, o) => {
             const b = c.targets[0]?.[0];
-            return !!b && o.controller !== c.p && c.g.bfIndex(o) === c.g.bfOf(b);
+            return !!b && c.g.isEnemy(o, c.p) && c.g.bfIndex(o) === c.g.bfOf(b);
           },
         },
       ],

@@ -18,7 +18,7 @@ registerCard({
       targets: [
         {
           prompt: 'Exemplar of Demacia: mover qual unidade aliada?',
-          filter: (c, o) => o.controller === c.p && c.ev?.loc?.t === 'bf' && c.g.bfIndex(o) !== c.ev.loc.i,
+          filter: (c, o) => c.g.isFriendly(o, c.p) && c.ev?.loc?.t === 'bf' && c.g.bfIndex(o) !== c.ev.loc.i,
         },
       ],
       resolve: function* (c) {
