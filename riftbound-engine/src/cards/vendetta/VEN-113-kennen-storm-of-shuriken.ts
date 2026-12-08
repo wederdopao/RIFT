@@ -9,7 +9,7 @@ registerCard({
     {
       label: 'Kennen: Burn 2',
       resolve: function* (c) {
-        c.g.burn(c.p, 2);
+        yield* c.g.burn(c.p, 2);
       },
     },
   ],

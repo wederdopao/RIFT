@@ -15,7 +15,7 @@ registerCard({
       resolve: function* (c) {
         const g = c.g;
         const opp = (1 - c.p) as P;
-        g.burn(opp, 3);
+        yield* g.burn(opp, 3);
         const us = g.pl[opp].trash.map((id) => g.objs[id]).filter((o) => g.isUnit(o));
         if (!us.length || !(yield* g.yesNo(c.p, 'Kharox: jogar uma unidade do descarte do oponente?'))) return;
         const [pick] = yield* g.chooseObj(c.p, 'Kharox: jogar qual unidade?', us);

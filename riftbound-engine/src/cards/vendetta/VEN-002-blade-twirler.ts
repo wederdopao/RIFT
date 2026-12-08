@@ -17,7 +17,7 @@ registerCard({
         return true;
       },
       resolve: function* (c) {
-        c.g.burn(c.data.who as P, 1);
+        yield* c.g.burn(c.data.who as P, 1);
       },
     },
   ],

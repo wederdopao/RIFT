@@ -2,7 +2,8 @@
 // Convenção: todo efeito que pode pedir decisão a um jogador é um gerador (function*)
 // que faz `yield` de um Decision e recebe a resposta (lista de ids de opção).
 
-export type P = 0 | 1;
+/** Jogador: 0..3 (posição na mesa). Duelo usa 0 e 1; FFA3 0..2; FFA4 e 2v2 0..3 (no 2v2, times 0+2 × 1+3). */
+export type P = number;
 export type Domain = 'Fury' | 'Calm' | 'Mind' | 'Body' | 'Chaos' | 'Order';
 export const DOMAINS: Domain[] = ['Fury', 'Calm', 'Mind', 'Body', 'Chaos', 'Order'];
 
@@ -114,7 +115,7 @@ export interface Obj {
    */
   printed?: string;
   /** Novo (UNL body): dano marcado por cada jogador (142.3.a-b: "o seu dano", Elder Dragon); só vale com damage > 0. */
-  dmgBy?: [number, number];
+  dmgBy?: number[];
 }
 
 export interface Option {

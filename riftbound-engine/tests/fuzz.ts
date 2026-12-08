@@ -3,19 +3,21 @@
 //
 //   npx tsx tests/fuzz.ts --codes OGN-043..OGN-082 --games 40
 //   npx tsx tests/fuzz.ts --all --games 100          (todas as cartas do Origins)
+//   npx tsx tests/fuzz.ts --all --mode ffa4 --games 50 (multijogador: ffa3 | ffa4 | 2v2)
 //
 // Mostra, para cada código pedido, quantas vezes a carta foi jogada/ativada (pelo registro), para saber se
 // o fuzz chegou a exercitar a carta.
 import '../src/cards';
 import cards from '../src/data/cards.json';
 import { Game } from '../src/engine/game';
-import type { DeckList } from '../src/engine/engine';
+import { MODE_PLAYERS, type DeckList, type GameMode } from '../src/engine/engine';
 import type { P } from '../src/engine/types';
 import { Rng } from '../src/engine/rng';
 import { isImplemented } from '../src/engine/script';
 import { checkDeck, fillExtraLegends } from '../src/engine/deckcheck';
 import { AiPlayer } from '../src/ai/ai';
 const USE_AI = process.argv.includes('--ai');
+const MODE = (process.argv.includes('--mode') ? process.argv[process.argv.indexOf('--mode') + 1] : 'duel') as GameMode;
 
 type CD = { code: string; name: string; type: string; domains: string[]; tags: string[]; text: string };
 const ALL = Object.values(cards as Record<string, CD>).filter((c) => /^(OGN|OGS|SFD|UNL|VEN|RAD)-\d+$/.test(c.code));
@@ -94,7 +96,7 @@ function buildDeck(rng: Rng, focus: Set<string>): DeckList {
 
 function invariants(g: Game) {
   const e = g.engine;
-  for (const p of [0, 1] as P[]) {
+  for (const p of e.allP as P[]) {
     const s = e.pl[p];
     for (const o of Object.values(e.objs).filter((x) => x.owner === p && !x.token)) {
       const inArr = (['mainDeck', 'runeDeck', 'hand', 'trash', 'banish'] as const).filter((k) => s[k].includes(o.id));
@@ -110,11 +112,12 @@ function invariants(g: Game) {
 
 function play(seed: number, focus: Set<string>) {
   const rng = new Rng(seed * 7919 + 13);
-  const decks: [DeckList, DeckList] = [buildDeck(rng, focus), buildDeck(rng, focus)];
-  const g = new Game({ seed, decks, names: ['A', 'B'] });
+  const n = MODE_PLAYERS[MODE];
+  const decks: DeckList[] = Array.from({ length: n }, () => buildDeck(rng, focus));
+  const g = new Game({ seed, decks, names: 'ABCD'.slice(0, n).split(''), mode: MODE });
   let steps = 0;
   let illegal = 0;
-  const ais = [new AiPlayer(0), new AiPlayer(1)];
+  const ais = decks.map((_, p) => new AiPlayer(p));
   while (g.current && steps < 5000) {
     const d = g.current;
     let ans: string[];

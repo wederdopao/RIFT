@@ -178,7 +178,7 @@ export function onChallengeClick(t: HTMLElement, g: Game | null): boolean {
       return true;
     }
     case 'chretry': {
-      const ng = ch ? startChallenge(ch.id, g!.cfg.names) : null;
+      const ng = ch ? startChallenge(ch.id, g!.cfg.names as [string, string] | undefined) : null;
       if (ng) {
         run!.intro = false;
         hooks.play(ng);

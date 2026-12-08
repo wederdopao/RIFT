@@ -3,6 +3,9 @@
 import { Engine, type GameConfig } from './engine';
 import { IllegalAction, type Answer, type Decision } from './types';
 
+/** Resposta especial gravada quando um jogador concede (multijogador): `__concede:<jogador>`. */
+export const CONCEDE = '__concede:';
+
 export class Game {
   engine!: Engine;
   answers: Answer[] = [];
@@ -27,12 +30,57 @@ export class Game {
     let r = this.gen.next(undefined as any);
     for (const a of answers) {
       if (r.done) break;
+      // novo (multijogador): concessão gravada no meio das respostas (não é resposta a uma decisão)
+      if (a[0]?.startsWith(CONCEDE)) {
+        this.current = r.value;
+        this.applyConcede(a);
+        if (!this.current) return;
+        r = { done: false, value: this.current };
+        continue;
+      }
       if (r.value.root) this.rootIdx.push(this.answers.length);
       this.by.push(r.value.player);
       this.answers.push(a);
       r = this.gen.next(a);
     }
     this.current = r.done ? null : r.value;
+  }
+
+  /**
+   * Novo (multijogador): o jogador p concede (650). Ele sai da partida (Engine.removePlayer, 651-652) e as decisões
+   * que ainda estavam com ele são respondidas por ele "sair": passar, encerrar o turno, o mínimo de cada escolha.
+   * Fica gravado nas respostas (replay e desfazer refazem igual). No 1v1 o oponente vence.
+   */
+  concede(p: number) {
+    if (!this.current || this.engine.out[p]) return;
+    this.applyConcede([`${CONCEDE}${p}`]);
+  }
+  private applyConcede(a: Answer) {
+    const p = Number(a[0].slice(CONCEDE.length));
+    this.answers.push(a);
+    this.by.push(p);
+    const e = this.engine;
+    if (!e.multi) {
+      e.out[p] = true;
+      e.declareWinner(1 - p, 'o oponente concedeu');
+    } else e.removePlayer(p, 'concede');
+    if (e.winner !== null) {
+      this.current = null;
+      return;
+    }
+    // decisões que ficaram com quem saiu: respondidas sem efeito (o motor não pergunta mais nada a ele depois)
+    for (let k = 0; k < 500 && this.current && e.out[this.current.player]; k++) {
+      const d = this.current;
+      const pick = d.options.find((o) => o.id === 'pass') ?? d.options.find((o) => o.id === 'end');
+      const ans = pick ? [pick.id] : d.options.slice(0, Math.max(d.min, 0)).map((o) => o.id);
+      // não gravadas: a concessão as refaz igual no replay
+      try {
+        const r = this.gen.next(ans);
+        this.current = r.done ? null : r.value;
+      } catch {
+        this.current = null;
+      }
+    }
   }
 
   get over() {

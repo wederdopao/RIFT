@@ -8,7 +8,7 @@ registerCard({
       label: 'Burn 3',
       cond: (c, ev) => ev.bf === c.g.bfOf(c.self) && ev.player === c.p,
       resolve: function* (c) {
-        c.g.burn(c.p, 3);
+        yield* c.g.burn(c.p, 3);
       },
     },
   ],

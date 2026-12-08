@@ -13,7 +13,7 @@ registerCard({
     resolve: function* (c) {
       const o = c.targets[0][0];
       if (o && o.zone === 'board') c.g.banishObj(o);
-      c.g.burn(c.p, 2);
+      yield* c.g.burn(c.p, 2);
     },
   },
 });

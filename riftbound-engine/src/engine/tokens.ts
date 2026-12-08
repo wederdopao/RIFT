@@ -20,6 +20,8 @@ export const TOKENS: Record<string, CardData> = {
   // campos sem texto (regra de torneio 602.3.d.1) — usados nos testes
   'TOK-BFA': tok('TOK-BFA', 'Campo Vazio A', 'Battlefield', 0, [], ''),
   'TOK-BFB': tok('TOK-BFB', 'Campo Vazio B', 'Battlefield', 0, [], ''),
+  // novo (multijogador, 652.2.a): o campo de quem saiu da partida vira uma ficha de campo sem habilidades
+  'TOK-BFGONE': tok('TOK-BFGONE', 'Campo Abandonado', 'Token Battlefield', 0, [], ''),
   // novo (SFD calm): representa uma habilidade na pilha quando ela é alvo (Not So Fast); nunca vai ao tabuleiro
   'TOK-ABILITY': tok('TOK-ABILITY', 'Habilidade na pilha', 'Ability', 0, [], ''),
   // novo (UNL, lote motor): fichas de campo de batalha (187.8, 187.9); scripts em src/cards/tokens.ts

@@ -9,7 +9,7 @@ function* relicBurn(c: any) {
   const s = g.pl[c.p];
   const empty = !s.mainDeck.length;
   const top0 = empty ? undefined : g.objs[s.mainDeck[0]];
-  g.burn(c.p, 1);
+  yield* g.burn(c.p, 1);
   // deck vazio: o Burn Out recicla o descarte e a carta queimada é a do topo do deck novo, a única no descarte (431.2)
   const top = empty ? (s.trash.length === 1 ? g.objs[s.trash[0]] : undefined) : top0;
   if (top && g.isUnit(top) && top.zone === 'trash') {

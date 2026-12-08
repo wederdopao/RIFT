@@ -5,7 +5,7 @@ import { E } from '../helpers';
 // Lenda: você pode pagar [1] em vez de [A] (1 power de qualquer domínio) para esconder uma carta com Hidden.
 // [1], [Tap]: ponha na sua mão uma unidade Teemo sua que esteja na zona de campeão ou no tabuleiro.
 // As duas zonas são públicas: a unidade é alvo, escolhida ao ativar (regras 355.10.a e 355.5).
-function teemos(g: Engine, p: 0 | 1): Obj[] {
+function teemos(g: Engine, p: number): Obj[] {
   const out: Obj[] = [];
   const ch = g.pl[p].champion;
   if (ch) {

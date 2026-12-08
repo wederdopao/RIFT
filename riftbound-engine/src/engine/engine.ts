@@ -43,10 +43,21 @@ export interface DeckList {
   extraLegends?: string[];
 }
 
+/**
+ * Novo (multijogador): modo de jogo (Core Rules 487-491). duel = 1v1 (2 jogadores, 2 campos); ffa3 = Skirmish (3
+ * jogadores, cada um com 2 oponentes, 3 campos); ffa4 = War (4 jogadores, 3 oponentes, 3 campos — quem começa não traz
+ * campo); 2v2 = Magma Chamber (4 jogadores, times 0+2 × 1+3 sentados alternados, pontos do time, Victory Score 11).
+ */
+export type GameMode = 'duel' | 'ffa3' | 'ffa4' | '2v2';
+export const MODE_PLAYERS: Record<GameMode, number> = { duel: 2, ffa3: 3, ffa4: 4, '2v2': 4 };
+
 export interface GameConfig {
   seed: number;
-  decks: [DeckList, DeckList];
-  names?: [string, string];
+  /** Um deck por jogador, na ordem da mesa (sentido horário). O modo diz quantos (MODE_PLAYERS). */
+  decks: DeckList[];
+  names?: string[];
+  /** Novo (multijogador): padrão 'duel' (ou o modo que o número de decks indica: 3 = ffa3, 4 = ffa4). */
+  mode?: GameMode;
   firstPlayer?: P | 'random';
   battlefieldMode?: 'random' | 'choose';
   autoPass?: boolean;
@@ -59,7 +70,7 @@ export interface GameConfig {
    */
   fixedOrder?: boolean;
   /** Novo (tutorial): pontos com que cada jogador começa (padrão 0). */
-  startPoints?: [number, number];
+  startPoints?: number[];
 }
 
 export interface GameEvent {
@@ -166,6 +177,8 @@ export interface TempEffect {
   kw?: Keywords;
   buffBonus?: number;
   flag?: string;
+  /** Novo (multijogador): com `flag`, o jogador a que o efeito se refere (seeFacedown: de quem olha as viradas). */
+  of?: P;
   turn: number;
   // "a próxima carta (spell/unidade) que você jogar neste turno..." (Raging Firebrand, Ravenborn Tome, Sun Disc)
   nextPlay?: 'spell' | 'unit' | 'card';
@@ -224,7 +237,7 @@ export interface Showdown {
   flipAfterChain: boolean;
   attacker?: P;
   defender?: P;
-  excess: [number, number];
+  excess: number[];
   /** Caça (gatilhos): o combate acabou de abrir; os gatilhos de estabelecer atacante/defensor ainda não foram para a pilha (464.2.e). */
   opening?: boolean;
 }
@@ -277,7 +290,9 @@ export interface PlayerState {
   manualPay?: boolean;
 }
 
+/** Duelo: o outro jogador. Só para código que só roda no 1v1 — no multijogador use Engine.opponents / nextPlayer. */
 const opp = (p: P): P => (1 - p) as P;
+void opp;
 /** Novo: id da opção raiz que liga/desliga o pagamento manual do jogador (PlayerState.manualPay). */
 export const MANUAL_PAY = 'manualpay';
 
@@ -285,7 +300,9 @@ export class Engine {
   cfg: Required<GameConfig>;
   rng: Rng;
   objs: Record<string, Obj> = {};
-  pl: [PlayerState, PlayerState];
+  pl: PlayerState[];
+  /** Novo (multijogador): jogadores removidos da partida (concessão, "perde a partida"; regras 195.1, 651-652). */
+  out: boolean[] = [];
   bfs: Bf[] = [];
   turn = 0;
   active: P = 0;
@@ -297,6 +314,8 @@ export class Engine {
   effects: TempEffect[] = [];
   delayed: Delayed[] = [];
   scored: string[] = [];
+  /** Novo (2v2, 491.8.b.1): campos que o companheiro do jogador do turno controlava na etapa de pontuar — o time não os pontua neste turno. */
+  allyHeld: number[] = [];
   /** Novo (SFD): campos conquistados neste turno, `${jogador}-${campo}` (Perched Grimwyrm; regra 469.1). */
   conqueredThisTurn: string[] = [];
   winner: P | null = null;
@@ -331,7 +350,9 @@ export class Engine {
   /** Novo: limpeza de combate em andamento (regra 428.5.c.2: mortes atribuídas ao dano de combate). */
   combatCleanup = false;
   chainOpenedByTrigger = false;
-  firstChannelDone: [boolean, boolean] = [false, false];
+  firstChannelDone: boolean[] = [false, false, false, false];
+  /** Novo (multijogador): quem compra no 1º turno (489.7: no multijogador, quem começa não compra na 1ª Fase de Compra). */
+  firstDrawDone: boolean[] = [false, false, false, false];
   /** Turnos adicionais na fila ("take a turn after this one", regra 735). */
   extraTurns: P[] = [];
   /** Novo: quem joga o turno "normal" depois que os turnos adicionais acabarem (fila de turnos, regra 738). */
@@ -352,13 +373,17 @@ export class Engine {
   dieBatch = 0;
 
   constructor(cfg: GameConfig) {
+    const n = cfg.decks.length;
+    const mode: GameMode = cfg.mode ?? (n === 3 ? 'ffa3' : n === 4 ? 'ffa4' : 'duel');
+    if (MODE_PLAYERS[mode] !== n) throw new Error(`modo ${mode} precisa de ${MODE_PLAYERS[mode]} decks (veio ${n})`);
     this.cfg = {
-      names: ['Jogador 1', 'Jogador 2'],
+      names: Array.from({ length: n }, (_, i) => `Jogador ${i + 1}`),
       firstPlayer: 'random',
       battlefieldMode: 'random',
       autoPass: true,
-      victoryScore: 8,
+      victoryScore: mode === '2v2' ? 11 : 8, // 487.3, 489.3, 490.3, 491.3
       ...cfg,
+      mode,
     } as Required<GameConfig>;
     this.rng = new Rng(cfg.seed);
     const mk = (p: P): PlayerState => ({
@@ -379,7 +404,82 @@ export class Engine {
       discardedThisTurn: 0,
       bfChoices: [],
     });
-    this.pl = [mk(0), mk(1)];
+    this.pl = Array.from({ length: n }, (_, i) => mk(i));
+    this.out = Array(n).fill(false);
+  }
+
+  // ───────────────────────────── jogadores, ordem de turno e times (multijogador) ─────────────────────────────
+  /** Todos os jogadores (índices), incluindo os removidos. */
+  get allP(): P[] {
+    return this.pl.map((_, q) => q);
+  }
+  /** Número de jogadores da partida (incluindo os removidos). */
+  get np(): number {
+    return this.pl.length;
+  }
+  /** Novo: partida com mais de 2 jogadores (FFA3, FFA4, 2v2). */
+  get multi(): boolean {
+    return this.pl.length > 2;
+  }
+  /** Time do jogador: no 2v2, 0+2 e 1+3 (sentados alternados: a ordem de turno alterna os times, 491.5.c); senão, ele mesmo. */
+  team(p: P): number {
+    return this.cfg.mode === '2v2' ? p % 2 : p;
+  }
+  /** p e q são oponentes (times diferentes)? */
+  isOpp(p: P, q: P): boolean {
+    return this.team(p) !== this.team(q);
+  }
+  /** Jogador ainda na partida? */
+  inGame(p: P): boolean {
+    return p >= 0 && p < this.pl.length && !this.out[p];
+  }
+  /** Próximo jogador na ordem de turno depois de p (sentido da mesa), pulando os removidos (652.5). */
+  nextPlayer(p: P): P {
+    for (let k = 1; k <= this.np; k++) {
+      const q = (p + k) % this.np;
+      if (!this.out[q]) return q;
+    }
+    return p;
+  }
+  /** Jogadores na partida, na ordem de turno começando por `from` (padrão: o jogador do turno). */
+  players(from: P = this.active): P[] {
+    const out: P[] = [];
+    for (let k = 0; k < this.np; k++) {
+      const q = (from + k) % this.np;
+      if (!this.out[q]) out.push(q);
+    }
+    return out;
+  }
+  /** Oponentes de p ainda na partida, na ordem de turno depois de p. */
+  opponents(p: P): P[] {
+    return this.players(p).filter((q) => this.isOpp(p, q));
+  }
+  /** Companheiros de time de p (2v2), ainda na partida. */
+  teammates(p: P): P[] {
+    return this.players(p).filter((q) => q !== p && !this.isOpp(p, q));
+  }
+  /** O único oponente (duelo, ou multijogador com um só oponente restante); undefined se houver mais de um. */
+  soleOpponent(p: P): P | undefined {
+    const os = this.opponents(p);
+    return os.length === 1 ? os[0] : undefined;
+  }
+  /** Objeto inimigo para p: controlado por um oponente (no 2v2, o do aliado é amigo — 491.8.e). */
+  isEnemy(o: Obj, p: P): boolean {
+    return this.isOpp(o.controller, p);
+  }
+  /** Objeto amigo para p: controlado por p ou por um companheiro de time (491.8.e). */
+  isFriendly(o: Obj, p: P): boolean {
+    return !this.isOpp(o.controller, p);
+  }
+  /**
+   * "Escolha um oponente" (e o "oponente" implícito do duelo): com um só, ele mesmo; com vários, p escolhe (só os que
+   * passam em `filter`, se dado). Undefined se não houver nenhum.
+   */
+  *chooseOpponent(p: P, prompt = 'Escolha um oponente', filter?: (q: P) => boolean): Gen<P | undefined> {
+    const os = this.opponents(p).filter((q) => !filter || filter(q));
+    if (os.length <= 1) return os[0];
+    const [id] = yield* this.ask(p, 'choose', prompt, os.map((q) => ({ id: `pl${q}`, label: this.pname(q) })));
+    return Number(id.slice(2));
   }
 
   // ───────────────────────────── utilidades ─────────────────────────────
@@ -748,9 +848,6 @@ export class Engine {
     if (timing === 'priority' && t !== 'reaction') return false;
     return this.equipTargets(p, gear).length > 0;
   }
-  isFriendly(a: Obj, p: P) {
-    return a.controller === p;
-  }
   isAlone(u: Obj): boolean {
     const l = u.loc;
     return this.units().filter((x) => x.id !== u.id && x.controller === u.controller && this.locEq(x.loc, l)).length === 0;
@@ -795,7 +892,7 @@ export class Engine {
   auraSources(): Obj[] {
     if (this.auraCache) return [...this.auraCache];
     const out = this.board();
-    for (const p of [0, 1] as P[]) out.push(...this.legendsOf(p)); // novo (Neeko): lendas acrescentadas também
+    for (const p of this.allP) out.push(...this.legendsOf(p)); // novo (Neeko): lendas acrescentadas também
     for (const b of this.bfs) out.push(this.objs[b.objId]);
     return out;
   }
@@ -974,7 +1071,7 @@ export class Engine {
   hasLethalDamage(u: Obj): boolean {
     if (u.damage <= 0) return false;
     if (u.damage >= this.might(u)) return true;
-    return ([0, 1] as P[]).some((p) => (u.dmgBy?.[p] || 0) > 0 && this.anyDamageLethal(u, p));
+    return this.allP.some((p) => (u.dmgBy?.[p] || 0) > 0 && this.anyDamageLethal(u, p));
   }
 
   // ───────────────────────────── efeitos temporários ─────────────────────────────
@@ -1018,7 +1115,7 @@ export class Engine {
 
   // ───────────────────────────── zonas ─────────────────────────────
   private removeFromArrays(o: Obj) {
-    for (const p of [0, 1] as P[]) {
+    for (const p of this.allP) {
       const s = this.pl[p];
       for (const k of ['mainDeck', 'runeDeck', 'hand', 'trash', 'banish'] as const) {
         const i = s[k].indexOf(o.id);
@@ -1131,7 +1228,7 @@ export class Engine {
   }
   /** Novo (Neeko): `left` saiu do tabuleiro: as lendas que estavam na Legend Zone enquanto ele estivesse lá voltam para fora da partida. */
   private endLegendsWhile(left: Obj) {
-    for (const p of [0, 1] as P[])
+    for (const p of this.allP)
       for (const id of this.pl[p].extraLegends || []) {
         const l = this.objs[id];
         if (!l || l.zone !== 'legend' || l.data?.legendWhile !== left.id) continue;
@@ -1340,7 +1437,7 @@ export class Engine {
     for (let i = 0; i < n; i++) {
       const s = this.pl[p];
       if (s.mainDeck.length === 0) {
-        this.burnOut(p, burns++ > 0);
+        yield* this.burnOut(p, burns++ > 0);
         if (this.winner !== null) return;
         if (s.mainDeck.length === 0) continue;
       }
@@ -1354,9 +1451,9 @@ export class Engine {
     if (n > 0) this.say(`${this.pname(p)} compra ${n}.`, p);
   }
   /** `again` (novo): não é o primeiro Burn Out da sequência: o ponto não pode ser impedido (431.3.b; Tianna Crownguard). */
-  burnOut(p: P, again = false) {
+  *burnOut(p: P, again = false): Gen {
     const s = this.pl[p];
-    this.say(`${this.pname(p)} ficou sem cartas no deck (Burn Out): o descarte volta ao deck e o oponente ganha 1 ponto.`, p);
+    this.say(`${this.pname(p)} ficou sem cartas no deck (Burn Out): o descarte volta ao deck e ${this.multi ? 'um oponente escolhido' : 'o oponente'} ganha 1 ponto.`, p);
     const ids = this.rng.shuffle([...s.trash]);
     s.trash = [];
     for (const id of ids) {
@@ -1368,11 +1465,12 @@ export class Engine {
     // novo: Burn Out recicla o descarte (regra 431.2.b): evento de reciclagem, uma ação só (Karma)
     const batch = {};
     for (const id of ids) this.emit({ type: 'recycle', obj: this.objs[id], player: p, by: p, batch });
-    this.gainPoints(opp(p), 1, 'burnout', again);
-    if (this.pl[opp(p)].points >= this.cfg.victoryScore && this.pl[opp(p)].points > this.pl[p].points) {
-      this.winner = opp(p);
-      this.winReason = 'Burn Out';
-    }
+    // 432.2.c: quem queima escolhe um oponente para ganhar 1 ponto
+    const q = yield* this.chooseOpponent(p, `Burn Out: qual oponente ganha 1 ponto?`);
+    if (q === undefined) return;
+    this.gainPoints(q, 1, 'burnout', again);
+    // 432.3.c: o ponto que leva ao Victory Score com mais pontos que todos os oponentes vence na hora
+    if (this.pl[q].points >= this.cfg.victoryScore && this.opponents(q).every((r) => this.pl[q].points > this.pl[r].points)) this.declareWinner(q, 'Burn Out');
   }
   *discard(p: P, n: number, prompt = 'Escolha carta(s) para descartar'): Gen<Obj[]> {
     const s = this.pl[p];
@@ -1454,7 +1552,7 @@ export class Engine {
     const runes = list.filter((o) => this.kind(o) === 'rune');
     const ro = { by: opts.by, batch: opts.batch ?? {} }; // uma ação de reciclar só (Karma)
     for (const o of this.rng.shuffle(list.filter((o) => this.kind(o) !== 'rune'))) this.recycleCard(o, ro);
-    for (const p of [0, 1] as P[]) {
+    for (const p of this.allP) {
       const mine = runes.filter((r) => r.owner === p);
       const ord = mine.length > 1 ? yield* this.chooseOrder(p, 'Fundo do deck de runas: qual runa vai primeiro (fica mais acima)?', mine) : mine;
       for (const r of ord) this.recycleCard(r, ro);
@@ -1581,8 +1679,92 @@ export class Engine {
       this.say(`${this.pname(p)} não pode ganhar pontos (${why}).`, p);
       return;
     }
-    this.pl[p].points += n;
-    this.say(`${this.pname(p)} ganha ${n} ponto(s) (${why}) → ${this.pl[p].points}.`, p);
+    // novo (2v2): os pontos são do time (491.8.d): o companheiro fica sempre com o mesmo total
+    for (let q = 0; q < this.np; q++) if (!this.isOpp(p, q)) this.pl[q].points += n;
+    this.say(`${this.pname(p)} ganha ${n} ponto(s) (${why}) → ${this.pl[p].points}${this.cfg.mode === '2v2' ? ' (do time)' : ''}.`, p);
+  }
+  /**
+   * Novo (multijogador): p sai da partida (concessão, 650-651; ou "perde a partida", 195.1). No 2v2 o time inteiro perde
+   * e sai (491.6.a, 651.4). Sobrando um só jogador/time, ele vence (651.1); senão, a Remoção de Jogador (652): banir as
+   * permanentes, runas e cartas viradas que ele controla ou possui; o campo dele vira uma ficha de campo sem habilidades
+   * (unidades e cartas escondidas lá ficam); as cartas dele saem da partida; os spells e habilidades dele na pilha são
+   * anulados. Turno, Focus e prioridade seguem para o próximo (652.5) — quem chama cuida das decisões pendentes dele.
+   */
+  removePlayer(p: P, why = 'concede') {
+    if (this.out[p] || this.winner !== null) return;
+    const gone = [p, ...this.teammates(p)];
+    for (const q of gone) {
+      this.out[q] = true;
+      this.say(`${this.pname(q)} ${why === 'concede' ? 'concede' : 'perde'} e sai da partida.`, q);
+    }
+    const left = this.players();
+    if (left.length && left.every((q) => !this.isOpp(q, left[0]))) {
+      this.declareWinner(left[0], why === 'concede' ? 'os oponentes concederam' : 'último na partida');
+      return;
+    }
+    for (const q of gone) {
+      // 652.4: anula os spells e habilidades dele na pilha (sem "não pode ser anulado": é a remoção, não um Counter)
+      for (const it of this.chain.filter((x) => x.controller === q)) {
+        this.chain = this.chain.filter((x) => x !== it);
+        if (it.cardId) this.removeFromArrays(this.objs[it.cardId]);
+      }
+      this.pending = this.pending.filter((x) => x.controller !== q);
+      this.delayed = this.delayed.filter((d) => d.controller !== q);
+      this.effects = this.effects.filter((e) => e.player !== q);
+      // 652.1 e 652.3: tudo o que ele controla ou possui sai da partida
+      for (const o of Object.values(this.objs)) {
+        if (o.zone === 'gone') continue;
+        const onTable = o.zone === 'board' || o.zone === 'facedown';
+        if ((onTable && (o.controller === q || o.owner === q)) || (!onTable && o.owner === q && o.zone !== 'battlefieldZone')) {
+          if (o.attached?.length) for (const id of [...o.attached]) this.objs[id] && this.removeFromArrays(this.objs[id]);
+          this.removeFromArrays(o);
+          o.zone = 'gone';
+          o.loc = undefined;
+        }
+      }
+      // 652.2: o campo que ele trouxe vira uma ficha de campo sem habilidades
+      for (const b of this.bfs) {
+        if (b.owner !== q) continue;
+        const old = this.objs[b.objId];
+        this.script(old).bfTeardown?.(this, old);
+        const t = this.newObj('TOK-BFGONE', q, 'battlefieldZone', true);
+        b.objId = t.id;
+        if (b.controller === q) b.controller = null;
+        if (b.contestedBy === q) b.contestedBy = null;
+      }
+      for (const b of this.bfs) {
+        if (b.controller === q) b.controller = null;
+        if (b.contestedBy === q) b.contestedBy = null;
+      }
+      this.extraTurns = this.extraTurns.filter((x) => x !== q);
+      if (this.afterExtra === q) this.afterExtra = null;
+    }
+    // 652.5.b: showdown — combate com ele acaba sem resultado; o Focus segue para o próximo
+    const sd = this.showdown;
+    if (sd) {
+      if (sd.combat && (gone.includes(sd.attacker!) || gone.includes(sd.defender!))) {
+        sd.combat = false;
+        for (const u of this.units()) u.role = undefined;
+      }
+      if (gone.includes(sd.focus)) sd.focus = this.nextPlayer(sd.focus);
+    }
+  }
+  /** Novo (multijogador): p (e o time dele, no 2v2: 491.6.a.3) vence a partida. */
+  declareWinner(p: P, reason: string) {
+    if (this.winner !== null) return;
+    this.winner = p;
+    this.winReason = reason;
+    const mates = this.teammates(p);
+    this.say(mates.length ? `🏆 ${[p, ...mates].map((q) => this.pname(q)).join(' e ')} vencem a partida!` : `🏆 ${this.pname(p)} vence a partida!`, p);
+  }
+  /** Novo (multijogador): p venceu (ele ou o time dele)? */
+  won(p: P): boolean {
+    return this.winner !== null && !this.isOpp(this.winner, p);
+  }
+  /** Novo: p tem pontos para vencer agora — Victory Score e mais que cada oponente (194.2, 194.2.b). */
+  canWinOnPoints(p: P): boolean {
+    const pts = this.pl[p].points;
+    return pts >= this.cfg.victoryScore && this.opponents(p).every((q) => pts > this.pl[q].points);
   }
   /** `opts`: { byUnit } (ou true) = a carta manda uma unidade causar o dano (Challenge, regra 417.6.b.3). */
   dealDamage(u: Obj, n: number, source?: Obj, opts: { byUnit?: boolean; noBonus?: boolean } | boolean = {}) {
@@ -1956,7 +2138,7 @@ export class Engine {
         else declined.add(pk.r);
         continue;
       }
-      const who: P = pairs.some((x) => x.r.ctrl === this.active) ? this.active : opp(this.active);
+      const who: P = this.players().find((q) => pairs.some((x) => x.r.ctrl === q)) ?? pairs[0].r.ctrl; // a partir do jogador do turno, na ordem de turno
       const mine = pairs.filter((x) => x.r.ctrl === who);
       let pick = mine[0];
       const allOptional = mine.every((x) => x.r.optional);
@@ -2051,6 +2233,12 @@ export class Engine {
     const from: Loc[] = [];
     for (const u of us) {
       if (u.zone !== 'board' || this.locEq(u.loc, to)) continue;
+      // novo (multijogador, 449.2.c): destino inválido pelas regras do modo (campo com 2 outros jogadores, combate de
+      // outros, campo do companheiro): em vez de mover, a unidade volta para a base (recall, não é movimento)
+      if (this.mpInvalidDest(u.controller, to)) {
+        if (u.loc?.t === 'bf') this.recall(u);
+        continue;
+      }
       if (this.moveBlocked(u, u.loc!, to, this.moveBy(mover))) continue; // movimento impedido (Vilemaw's Lair; Jagged Cutlass): instrução ignorada
       if (this.cantMoveBy(u, mover)) continue; // novo (UNL chaos): "they can't move it this turn" (Vex, Apathetic; FAQ riftjudge #10548)
       from.push(u.loc!);
@@ -2069,6 +2257,26 @@ export class Engine {
     if (to.t === 'bf') this.applyContested(to.i, moved[0].controller);
     for (let i = 0; i < moved.length; i++)
       this.emit({ type: 'move', unit: moved[i], from: from[i], to, mover, units: moved });
+  }
+  /**
+   * Novo (multijogador): o campo `to` é destino inválido para unidades de p por regra do modo: com unidades de 2 outros
+   * jogadores (144.4.a.1, 451.2); com combate em andamento ou preparado entre outros jogadores, se p não tem unidades lá
+   * (449.2.a); com unidades de um companheiro de time de p (449.2.b). No duelo, nunca.
+   */
+  mpInvalidDest(p: P, to: Loc): boolean {
+    if (!this.multi || to.t !== 'bf') return false;
+    const i = to.i;
+    const here = this.players().filter((q) => q !== p && this.unitsAtBf(i, q).length > 0);
+    if (here.length >= 2) return true;
+    if (here.some((q) => !this.isOpp(p, q))) return true;
+    const mine = this.unitsAtBf(i, p).length > 0;
+    if (!mine) {
+      const sd = this.showdown;
+      if (sd?.combat && sd.bf === i && sd.attacker !== p && sd.defender !== p) return true;
+      const c = this.bfs[i].contestedBy;
+      if (c !== null && c !== p && this.combatPair(i, c)) return true; // combate preparado (staged)
+    }
+    return false;
   }
   /** Novo (UNL chaos): `p` está proibido de mover `u` neste turno (noMoveTurn; noMoveBy = só esse jogador, Vex, Apathetic). */
   cantMoveBy(u: Obj, p: P): boolean {
@@ -2231,12 +2439,13 @@ export class Engine {
     if (rest.length > 1) yield* this.putOnTop(p, rest.map((id) => this.objs[id]));
     this.say(`${this.pname(p)} faz Predict ${n}${ids.length ? ` e recicla ${ids.length}` : ''}.`, p);
   }
-  burn(p: P, n: number) {
+  *burn(p: P, n: number): Gen {
     const s = this.pl[p];
     let burns = 0; // novo: Burn Outs desta sequência (431.3.b)
     for (let i = 0; i < n; i++) {
       if (!s.mainDeck.length) {
-        this.burnOut(p, burns++ > 0);
+        yield* this.burnOut(p, burns++ > 0);
+        if (this.winner !== null) return;
         if (!s.mainDeck.length) continue;
       }
       this.toZone(this.objs[s.mainDeck[0]], 'trash');
@@ -3223,8 +3432,8 @@ export class Engine {
     else if (kind === 'rune') cands = this.board().filter((o) => this.kind(o) === 'rune');
     // novo: qualquer objeto do tabuleiro (unidade, gear, runa) ou lenda ("algo exaurido", Miss Fortune, Captain)
     else if (kind === 'object')
-      cands = [...this.board(), ...([0, 1] as P[]).flatMap((pp) => this.legendsOf(pp))];
-    else if (kind === 'trash') cands = [...this.pl[0].trash, ...this.pl[1].trash].map((id) => this.objs[id]);
+      cands = [...this.board(), ...this.allP.flatMap((pp) => this.legendsOf(pp))];
+    else if (kind === 'trash') cands = this.pl.flatMap((x) => x.trash).map((id) => this.objs[id]);
     else if (kind === 'facedown') cands = this.bfs.flatMap((b) => b.facedown.map((id) => this.objs[id]));
     else if (kind === 'spell')
       cands = this.chain.filter((it) => it.cardId && it !== c.item).map((it) => this.objs[it.cardId!]);
@@ -3241,7 +3450,7 @@ export class Engine {
       else if (kind === 'facedown') cands = cands.filter((o) => o.loc?.t === 'bf' && o.loc.i === c.hiddenBf); // novo
     }
     // "não pode ser escolhida por spells e habilidades inimigas"
-    cands = cands.filter((o) => !(o.controller !== c.p && this.hasFlag(o, 'untargetable')));
+    cands = cands.filter((o) => !(this.isOpp(o.controller, c.p) && this.hasFlag(o, 'untargetable')));
     // novo: o mesmo, vindo de habilidade estática (Ruin Runner)
     cands = cands.filter(
       (o) => o.controller === c.p || !this.auraSources().some((src) => (this.script(src).auras || []).some((a) => a.cantBeChosen?.(this, src, o, c.p))),
@@ -3346,9 +3555,9 @@ export class Engine {
     if (!objs.length) return;
     // novo: cada unidade/gear inimigo escolhido conta como uma escolha (um spell que escolhe dois inimigos conta duas,
     // o mesmo alvo escolhido duas vezes também; RiftJudge #6758)
-    const enemies = objs.filter((o) => o.zone === 'board' && (this.isUnit(o) || this.isGear(o)) && o.controller !== c.p).length;
+    const enemies = objs.filter((o) => o.zone === 'board' && (this.isUnit(o) || this.isGear(o)) && this.isOpp(o.controller, c.p)).length;
     const s = this.pl[c.p];
-    const enemyUnits = objs.filter((o) => o.zone === 'board' && this.isUnit(o) && o.controller !== c.p).length; // novo (VEN): só unidades (Hungry Wolf)
+    const enemyUnits = objs.filter((o) => o.zone === 'board' && this.isUnit(o) && this.isOpp(o.controller, c.p)).length; // novo (VEN): só unidades (Hungry Wolf)
     s.chooseLog = [...(s.chooseLog || []).filter((x) => x.turn === this.turn), { turn: this.turn, src: this.kind(c.self), enemy: enemies > 0, enemies, enemyUnits }];
   }
   /** Novo (Vendetta): Heisho, Shell of the World — "players ignore Deflect while choosing something here". */
@@ -3365,7 +3574,7 @@ export class Engine {
     for (const grp of ids)
       for (const id of grp) {
         const o = this.objs[id];
-        if (o && o.zone === 'board' && o.controller !== p) n += this.activeKw(o).deflect || 0;
+        if (o && o.zone === 'board' && this.isOpp(o.controller, p)) n += this.activeKw(o).deflect || 0;
       }
     return { energy: 0, power: Array.from({ length: n }, () => [...DOMAINS]) };
   }
@@ -3377,7 +3586,7 @@ export class Engine {
         .filter(({ o, v }) => {
           if (!o || o.zoneVersion !== v) return false;
           // novo: alvo que passou a não poder ser escolhido por este controlador (Ruin Runner) erra o alvo (758.1)
-          if (o.controller !== c.p && this.untargetableBy(o, c.p)) return false;
+          if (this.isOpp(o.controller, c.p) && this.untargetableBy(o, c.p)) return false;
           const s = specs[si];
           if (!s) return true;
           if (s.filter && !s.filter(c, o)) return false;
@@ -3424,7 +3633,7 @@ export class Engine {
     const srcs = new Set<Obj>(this.auraSources());
     for (const k of ['obj', 'unit'] as const) if (ev[k]) srcs.add(ev[k]);
     // cartas no descarte com gatilhos de descarte (Immortal Phoenix)
-    for (const pp of [0, 1] as P[])
+    for (const pp of this.allP)
       for (const id of this.pl[pp].trash) if (this.script(this.objs[id]).triggers?.some((t) => t.zone === 'trash')) srcs.add(this.objs[id]);
     // novo (SFD): evento restrito a algumas fontes (ev.only: ids), ex.: alias hold/conquista do Skyfall of Areion
     if (ev.only) for (const o of [...srcs]) if (!ev.only.includes(o.id)) srcs.delete(o);
@@ -3599,10 +3808,12 @@ export class Engine {
     // turno (383.3.d.1), e resolvem por último (334.1, 340.1; riftboundfaq.com/cards/diana-lunari #trigger-resolution-order)
     const early = (x: Pending) => x.ev?.type === 'showdownStart' || x.ev?.type === 'combatStart';
     const all = () => true;
+    // na ordem de turno a partir de `first` (multijogador: todos os jogadores, 383.3.d.1); removidos já não têm itens
+    const seq = (from: P) => [...this.players(from), ...this.pl.map((_, q) => q).filter((q) => this.out[q])];
     const passes: [P, (x: Pending) => boolean][] =
       opening && this.pending.some(early) && !this.pending.every(early)
-        ? [[this.active, early], [opp(this.active), early], [first, (x) => !early(x)], [opp(first), (x) => !early(x)]]
-        : [[first, all], [opp(first), all]];
+        ? [...seq(this.active).map((q) => [q, early] as [P, (x: Pending) => boolean]), ...seq(first).map((q) => [q, (x: Pending) => !early(x)] as [P, (x: Pending) => boolean])]
+        : seq(first).map((q) => [q, all] as [P, (x: Pending) => boolean]);
     for (const [p, inPass] of passes) {
       let mine = this.pending.filter((x) => x.controller === p && inPass(x));
       this.pending = this.pending.filter((x) => !(x.controller === p && inPass(x)));
@@ -3879,12 +4090,11 @@ export class Engine {
     for (let guard = 0; guard < (once ? 1 : 50); guard++) {
       let changed = false;
       // 1. vitória
-      for (const p of [0, 1] as P[]) {
-        if (this.winner === null && this.pl[p].points >= this.cfg.victoryScore && this.pl[p].points > this.pl[opp(p)].points) {
-          this.winner = p;
-          this.winReason = `${this.cfg.victoryScore} pontos`;
-          this.say(`🏆 ${this.pname(p)} vence a partida!`, p);
-        }
+      for (const p of this.players()) if (this.canWinOnPoints(p)) this.declareWinner(p, `${this.cfg.victoryScore} pontos`);
+      // novo (multijogador): sobrou um só jogador (ou um só time) na partida — ele vence (195, 651.1)
+      if (this.winner === null && this.multi) {
+        const left = this.players();
+        if (left.length && left.every((q) => !this.isOpp(q, left[0]))) this.declareWinner(left[0], 'último na partida');
       }
       if (this.winner !== null) return;
       // 2. designações de combate
@@ -3971,7 +4181,7 @@ export class Engine {
           changed = true;
         }
         if (b.contestedBy === null && !inSd) {
-          for (const p of [this.active, opp(this.active)]) {
+          for (const p of this.players()) {
             if (b.controller !== p && this.unitsAtBf(i, p).length > 0) {
               b.contestedBy = p;
               changed = true;
@@ -4050,7 +4260,7 @@ export class Engine {
     const reds = this.withAuraCache(() =>
       us.map((u) => {
         const m = this.might(u);
-        return ([0, 1] as P[]).map((p) => {
+        return this.allP.map((p) => {
           this.auraRedExcl = p;
           try {
             return Math.max(0, this.might(u) - m);
@@ -4066,7 +4276,7 @@ export class Engine {
       const prev = this.auraRed.get(key);
       seen.set(key, reds[i]);
       if (!prev) continue;
-      for (const p of [0, 1] as P[]) if (reds[i][p] > 0 && prev[p] === 0) this.emit({ type: 'mightReduce', unit: u, amount: -reds[i][p], by: p, aura: true });
+      for (const p of this.allP) if (reds[i][p] > 0 && prev[p] === 0) this.emit({ type: 'mightReduce', unit: u, amount: -reds[i][p], by: p, aura: true });
     }
     this.auraRed = seen;
   }
@@ -4102,11 +4312,11 @@ export class Engine {
       if (sd) {
         if (sd.flipAfterChain) {
           sd.flipAfterChain = false;
-          sd.focus = opp(sd.focus);
+          sd.focus = this.nextPlayer(sd.focus); // 346: o próximo na ordem de turno
           sd.passes = 0;
         }
-        if (!sd.combat && this.unitsAtBf(sd.bf, opp(this.bfs[sd.bf].contestedBy ?? this.active)).length > 0 &&
-          this.unitsAtBf(sd.bf, this.bfs[sd.bf].contestedBy ?? this.active).length > 0) {
+        if (!this.inGame(sd.focus)) sd.focus = this.nextPlayer(sd.focus); // 652.5.b
+        if (!sd.combat && this.combatPair(sd.bf, this.bfs[sd.bf].contestedBy ?? this.active)) {
           this.convertToCombat();
           continue;
         }
@@ -4159,6 +4369,7 @@ export class Engine {
   }
   *priorityRound(): Gen {
     let p = this.chain[this.chain.length - 1].controller;
+    if (!this.inGame(p)) p = this.nextPlayer(p); // 652.5.c
     let passes = 0;
     for (let guard = 0; guard < 200; guard++) {
       this.prioPasses = passes; // novo (interface): quantos passaram em seguida nesta rodada da pilha
@@ -4184,11 +4395,12 @@ export class Engine {
       }
       if (choice === 'pass') {
         passes++;
-        if (passes >= 2) {
+        // 339.1: todos os jogadores passaram em sequência
+        if (passes >= this.players().length) {
           yield* this.resolveTop();
           return;
         }
-        p = opp(p);
+        p = this.nextPlayer(p);
         continue;
       }
       // novo (429.2.a): [Add] não passa a prioridade — quem ativou continua com ela
@@ -4203,11 +4415,25 @@ export class Engine {
   }
 
   // ───────────────────────────── showdown e combate ─────────────────────────────
+  /**
+   * Novo (multijogador): os dois jogadores de um combate no campo i — quem o disputa (`att`) e outro jogador com unidades
+   * lá (316.7.d: combate só entre dois; 144.4.a.1 impede um terceiro de entrar). Sem outro jogador lá: undefined.
+   * No 2v2, unidades do companheiro de time não lutam com as suas.
+   */
+  combatPair(i: number, att: P): [P, P] | undefined {
+    if (!this.unitsAtBf(i, att).length) return undefined;
+    const b = this.bfs[i];
+    const others = this.players(att).filter((q) => q !== att && this.isOpp(att, q) && this.unitsAtBf(i, q).length > 0);
+    if (!others.length) return undefined;
+    // mais de um (só por efeito que põe unidades lá): luta com quem controla o campo, senão o próximo na ordem
+    const d = others.find((q) => q === b.controller) ?? others[0];
+    return [att, d];
+  }
   startShowdown(i: number) {
     const b = this.bfs[i];
     const att = b.contestedBy!;
-    const combat = this.unitsAtBf(i, opp(att)).length > 0;
-    this.showdown = { bf: i, combat: false, focus: att, passes: 0, flipAfterChain: false, excess: [0, 0] };
+    const combat = !!this.combatPair(i, att);
+    this.showdown = { bf: i, combat: false, focus: att, passes: 0, flipAfterChain: false, excess: this.pl.map(() => 0) };
     this.say(`Showdown em ${this.name(b.objId)}.`);
     // novo (UNL mind): "quando um showdown começa aqui" (Diana, Lunari): vale para showdown de combate também (464.2.b)
     this.emit({ type: 'showdownStart', bf: i, player: att, combat });
@@ -4217,8 +4443,10 @@ export class Engine {
     const sd = this.showdown!;
     const b = this.bfs[sd.bf];
     sd.combat = true;
-    sd.attacker = b.contestedBy ?? this.active;
-    sd.defender = opp(sd.attacker);
+    // 316.7.d: o combate é sempre entre dois jogadores — quem disputou o campo e o outro que tem unidades lá
+    const pair = this.combatPair(sd.bf, b.contestedBy ?? this.active)!;
+    sd.attacker = pair[0];
+    sd.defender = pair[1];
     sd.opening = true; // caça (gatilhos): 464.2.e.1, ver placePending
     for (const u of this.units()) {
       u.attackedThisCombat = false;
@@ -4256,11 +4484,12 @@ export class Engine {
     }
     if (choice === 'pass') {
       sd.passes++;
-      if (sd.passes >= 2) {
+      // 347.2.a: todos os jogadores passaram uma vez em sequência
+      if (sd.passes >= this.players().length) {
         yield* this.endShowdown();
         return;
       }
-      sd.focus = opp(p);
+      sd.focus = this.nextPlayer(p);
       return;
     }
     // novo (429.2.a): [Add] não passa o Focus nem conta como jogada
@@ -4293,7 +4522,7 @@ export class Engine {
     b.contestedBy = null;
     // caça (gatilhos): se só um jogador tem unidades lá e não controla o campo, ele estabelece o controle (348.2.a), mesmo
     // que não tenha sido quem disputou (ex.: as unidades de quem disputou morreram e as do outro entraram no showdown)
-    const only = ([0, 1] as P[]).filter((p) => this.unitsAtBf(sd.bf, p).length > 0);
+    const only = this.players().filter((p) => this.unitsAtBf(sd.bf, p).length > 0);
     if (only.length === 1 && b.controller !== only[0]) yield* this.establishControl(sd.bf, only[0], 0);
   }
   *establishControl(i: number, p: P, excess: number): Gen {
@@ -4306,6 +4535,11 @@ export class Engine {
   *score(p: P, i: number, how: 'conquer' | 'hold', excess = 0, prev?: P | null): Gen {
     const key = `${p}-${i}`;
     if (this.scored.includes(key)) return;
+    // 2v2: campo que o companheiro controlava na etapa de pontuar do turno fica desqualificado para o time (491.8.b.1)
+    if (this.allyHeld.includes(i) && !this.isOpp(p, this.active)) {
+      this.say(`${this.pname(p)} não pode pontuar ${this.name(this.bfs[i].objId)} neste turno: era do companheiro de time na etapa de pontuar (491.8.b.1).`, p);
+      return;
+    }
     // novo (SFD): o processo de pontuar está impedido aqui (Forgotten Monument): sem ponto, sem conquista/hold e sem os
     // gatilhos deles (FAQ oficial do Spiritforged)
     if (this.auraSources().some((src) => (this.script(src).auras || []).some((a) => a.blockScore?.(this, src, p, i)))) {
@@ -4313,6 +4547,7 @@ export class Engine {
       return;
     }
     this.scored.push(key);
+    for (const q of this.teammates(p)) this.scored.push(`${q}-${i}`); // 2v2: uma vez por time por turno (491.8.b)
     if (how === 'conquer') this.conqueredThisTurn.push(key); // novo (SFD): conquista = controle de campo ainda não pontuado (469.1)
     // novo (UNL fury): unidades que conquistaram neste turno (as presentes na conquista, 383.4.c.2.a; Blighted Battleaxe)
     if (how === 'conquer') for (const u of this.unitsAtBf(i, p)) (u.data ||= {}).conquered = { turn: this.turn, v: u.zoneVersion };
@@ -4320,7 +4555,8 @@ export class Engine {
     const before = s.points;
     const word = how === 'conquer' ? 'conquista' : 'segura (hold)';
     if (how === 'conquer' && s.points >= this.cfg.victoryScore - 1) {
-      const all = this.bfs.every((_, j) => this.scored.includes(`${p}-${j}`));
+      // 2v2: menos os campos que o companheiro ocupava na etapa de pontuar (491.8.g.1)
+      const all = this.bfs.every((_, j) => this.scored.includes(`${p}-${j}`) || (this.allyHeld.includes(j) && !this.isOpp(p, this.active)));
       if (!all) {
         this.say(
           `${this.pname(p)} ${word} ${this.name(this.bfs[i].objId)}, mas o último ponto por conquista só vale se ${this.pname(p)} pontuar (hold ou conquista) todos os campos neste turno: compra 1 em vez do ponto.`,
@@ -4339,7 +4575,7 @@ export class Engine {
     // Hunt: mudou (UNL) — é gatilho na pilha (823.1), disparado pelo evento de conquista/hold abaixo (emit → huntTrigger)
     // Deploy: gear inimigo com Deploy morre quando o oponente segura o campo
     if (how === 'hold')
-      for (const g of this.board().filter((o) => this.isGear(o) && this.bfIndex(o) === i && o.controller !== p)) // bfIndex: anexado vale o local da unidade
+      for (const g of this.board().filter((o) => this.isGear(o) && this.bfIndex(o) === i && this.isOpp(o.controller, p))) // bfIndex: anexado vale o local da unidade
         if (this.activeKw(g).deploy) yield* this.killG(g);
     this.emit({ type: how, player: p, bf: i, excess, units: this.unitsAtBf(i, p).map((u) => u.id), prevController: prev });
     // novo (SFD): "minhas habilidades de hold também são de conquista, e vice-versa" (Skyfall of Areion): as habilidades
@@ -4876,7 +5112,7 @@ export class Engine {
             if (i !== l.i && this.auraSources().some((src) => (this.script(src).auras || []).some((a) => a.allowMove?.(this, src, u, l, to)))) out.push(to);
           });
       }
-      return out.filter((to) => !this.moveBlocked(u, l, to, null)); // Vilemaw's Lair (movimento padrão: não é spell nem habilidade)
+      return out.filter((to) => !this.moveBlocked(u, l, to, null) && !this.mpInvalidDest(u.controller, to)); // Vilemaw's Lair (movimento padrão: não é spell nem habilidade); multijogador (144.4.a.1, 449.2)
     });
     if (!sets.length) return [];
     return sets[0].filter((l) => sets.every((s) => s.some((x) => this.locEq(x, l))));
@@ -4983,8 +5219,9 @@ export class Engine {
     this.bfs[i].facedown.push(o.id);
     this.say(`${this.pname(p)} esconde uma carta em ${this.name(this.bfs[i].objId)}.`, p);
     // novo (UNL calm): oponente que pode olhar as cartas viradas de p neste turno (Scuttle Crab)
-    if (this.playerFlag(opp(p), 'seeFacedown'))
-      this.sayTo([0, 1], `${this.pname(opp(p))} olha a carta escondida: ${this.name(o)}.`, `${this.pname(opp(p))} olha a carta escondida.`, opp(p));
+    for (const q of this.opponents(p))
+      if (this.effects.some((e) => e.player === q && e.flag === 'seeFacedown' && (e.of === undefined || e.of === p)))
+        this.sayTo([p, q], `${this.pname(q)} olha a carta escondida: ${this.name(o)}.`, `${this.pname(q)} olha a carta escondida.`, q);
     this.emit({ type: 'hide', obj: o, player: p, bf: i }); // novo (UNL fury): "quando você esconde uma carta" (Katarina, Reckless)
   }
   *standardMove(p: P): Gen {
@@ -5648,7 +5885,7 @@ export class Engine {
     if (this.extraTurns.length) {
       // novo: o turno adicional entra na fila logo depois deste; a alternância normal continua depois dele
       // (ex.: Time Warp do oponente via Promising Future: [A > B* > B > A])
-      if (this.afterExtra === null) this.afterExtra = opp(this.active);
+      if (this.afterExtra === null) this.afterExtra = this.nextPlayer(this.active);
       return this.extraTurns.shift()!;
     }
     if (this.afterExtra !== null) {
@@ -5656,10 +5893,10 @@ export class Engine {
       this.afterExtra = null;
       return p;
     }
-    return opp(this.active);
+    return this.nextPlayer(this.active);
   }
   *setup(): Gen {
-    for (const p of [0, 1] as P[]) {
+    for (const p of this.allP) {
       const d = this.cfg.decks[p];
       const s = this.pl[p];
       const leg = this.newObj(d.legend, p, 'legend');
@@ -5675,8 +5912,12 @@ export class Engine {
         this.rng.shuffle(s.runeDeck);
       }
     }
-    // campos: cada jogador usa 1 dos 3
-    for (const p of [0, 1] as P[]) {
+    // quem começa (115.1.a): no FFA4 e 2v2 é decidido antes dos campos (quem começa não traz campo, 490.4.b, 491.5.b)
+    this.first = this.cfg.firstPlayer === 'random' ? this.rng.int(this.np) : this.cfg.firstPlayer;
+    this.active = this.first;
+    // campos: cada jogador usa 1 dos 3 (487.5, 489.5); no FFA4 e 2v2, quem começa não traz campo (3 campos)
+    const bring = this.allP.filter((p) => !(this.np === 4 && p === this.first));
+    for (const p of bring) {
       const opts = this.cfg.decks[p].battlefields;
       let code = opts[this.rng.int(opts.length)];
       if (this.cfg.battlefieldMode === 'choose' && opts.length > 1) {
@@ -5688,12 +5929,11 @@ export class Engine {
     }
     // ajustes dos campos ao entrar na partida (Bandle Tree, Aspirant's Climb)
     for (const b of this.bfs) this.script(this.objs[b.objId]).bfSetup?.(this, this.objs[b.objId]);
-    this.say(`Campos: ${this.bfs.map((b) => this.name(b.objId)).join(' e ')}.`);
-    this.first = this.cfg.firstPlayer === 'random' ? (this.rng.int(2) as P) : this.cfg.firstPlayer;
-    this.active = this.first;
+    this.say(`Campos: ${this.bfs.map((b) => this.name(b.objId)).join(', ').replace(/, ([^,]*)$/, ' e $1')}.`);
     this.say(`${this.pname(this.first)} começa.`);
-    for (const p of [0, 1] as P[]) yield* this.draw(p, 4);
-    for (const p of [this.first, opp(this.first)]) {
+    for (const p of this.players(this.first)) yield* this.draw(p, 4);
+    // mulligan na ordem de turno (117)
+    for (const p of this.players(this.first)) {
       const s = this.pl[p];
       const ids = yield* this.ask(
         p,
@@ -5718,20 +5958,18 @@ export class Engine {
     const p = this.active;
     this.turn++;
     this.scored = [];
+    this.allyHeld = [];
     this.conqueredThisTurn = []; // novo (SFD)
     const s = this.pl[p];
     s.turns = (s.turns || 0) + 1; // novo (SFD): turnos que o jogador já começou
-    s.played = [];
-    s.discardedThisTurn = 0;
-    this.pl[opp(p)].played = [];
-    this.pl[opp(p)].discardedThisTurn = 0;
-    s.unitDeaths = 0;
-    this.pl[opp(p)].unitDeaths = 0;
-    s.gearDeaths = 0;
-    this.pl[opp(p)].gearDeaths = 0;
-    s.completed = 0; // novo
-    this.pl[opp(p)].completed = 0;
-    for (const x of [s, this.pl[opp(p)]]) x.holdPoints = 0; // novo
+    for (const x of this.pl) {
+      x.played = [];
+      x.discardedThisTurn = 0;
+      x.unitDeaths = 0;
+      x.gearDeaths = 0;
+      x.completed = 0; // novo
+      x.holdPoints = 0; // novo
+    }
     this.say(`── Turno ${this.turn}: ${this.pname(p)} ──`, p);
     // novo (modo Desafios): o turno montado começa direto na fase principal
     if (fromMain) {
@@ -5763,6 +6001,8 @@ export class Engine {
     this.emit({ type: 'beginStart', player: p });
     yield* this.drain();
     if (this.winner !== null) return;
+    // 2v2: o que o companheiro controla agora não será pontuado pelo time neste turno (491.8.b.1, 315.2.b.3)
+    this.allyHeld = this.bfs.map((b, i) => (b.controller !== null && b.controller !== p && !this.isOpp(p, b.controller) ? i : -1)).filter((i) => i >= 0);
     for (let i = 0; i < this.bfs.length; i++) {
       if (this.bfs[i].controller === p && this.unitsAtBf(i, p).length) yield* this.score(p, i, 'hold');
     }
@@ -5770,7 +6010,9 @@ export class Engine {
     if (this.winner !== null) return;
     // canalizar
     this.phase = 'channel';
-    const extra = p !== this.first && !this.firstChannelDone[p] ? 1 : 0;
+    // 1º turno: no duelo, quem joga em segundo canaliza 1 a mais (487.7); no multijogador, quem joga por último (489.7)
+    const last = this.players(this.first)[this.np - 1] ?? this.first;
+    const extra = (this.multi ? p === last : p !== this.first) && !this.firstChannelDone[p] ? 1 : 0;
     this.firstChannelDone[p] = true;
     // novo (Vendetta): limite de runas canalizadas (Aura.channelLimit: Sandstone Chimera, "players only channel 1 rune")
     let nCh = 2 + extra;
@@ -5782,7 +6024,11 @@ export class Engine {
     this.channel(p, nCh);
     // comprar (novo, Vendetta: Aura.skipPhase pula a fase, Endless Riches "Skip your draw phase")
     this.phase = 'draw';
-    if (!this.auraSources().some((src) => (this.script(src).auras || []).some((a) => a.skipPhase?.(this, src, p, 'draw')))) yield* this.draw(p, 1);
+    // multijogador: quem começa não compra na 1ª Fase de Compra (489.7, 490.7, 491.7)
+    const skipFirst = this.multi && p === this.first && !this.firstDrawDone[p];
+    this.firstDrawDone[p] = true;
+    if (skipFirst) this.say(`${this.pname(p)} começou a partida: não compra na primeira Fase de Compra.`, p);
+    else if (!this.auraSources().some((src) => (this.script(src).auras || []).some((a) => a.skipPhase?.(this, src, p, 'draw')))) yield* this.draw(p, 1);
     if (this.winner !== null) return;
     yield* this.mainPhase();
     if (this.winner !== null) return;
@@ -5791,8 +6037,7 @@ export class Engine {
   *mainPhase(): Gen {
     const p = this.active;
     this.phase = 'main';
-    this.pl[0].pool = { energy: 0, power: {} };
-    this.pl[1].pool = { energy: 0, power: {} };
+    for (const x of this.pl) x.pool = { energy: 0, power: {} };
     this.emit({ type: 'mainStart', player: p });
     yield* this.settle();
     yield* this.mainLoop();
@@ -5830,16 +6075,14 @@ export class Engine {
     }
     this.effects = this.effects.filter((e) => e.until === 'perm');
     this.delayed = this.delayed.filter((d) => d.untilTurn === undefined || d.untilTurn > this.turn);
-    this.pl[0].pool = { energy: 0, power: {} };
-    this.pl[1].pool = { energy: 0, power: {} };
+    for (const x of this.pl) x.pool = { energy: 0, power: {} };
     yield* this.cleanupG();
     // novo (SFD): gatilhos disparados na expiração (ex.: unidade volta a ser Mighty quando um -Might expira, RiftJudge
     // #11929) resolvem ainda neste turno; depois a expiração recomeça (317.2.f)
     if (this.pending.length && this.winner === null) {
       yield* this.drain();
       this.effects = this.effects.filter((e) => e.until === 'perm');
-      this.pl[0].pool = { energy: 0, power: {} };
-      this.pl[1].pool = { energy: 0, power: {} };
+      for (const x of this.pl) x.pool = { energy: 0, power: {} };
     }
   }
   /** Novo (UNL mind): o Temporary de `o` não dispara (Aura.noTemporary: LeBlanc, Everywhere at Once). */
@@ -5874,8 +6117,11 @@ export class Engine {
     e.effects = structuredClone(this.effects);
     e.delayed = this.delayed.map((d) => ({ ...d }));
     e.scored = [...this.scored];
+    e.allyHeld = [...this.allyHeld];
     e.conqueredThisTurn = [...this.conqueredThisTurn]; // novo (SFD)
-    e.firstChannelDone = [...this.firstChannelDone] as [boolean, boolean];
+    e.firstChannelDone = [...this.firstChannelDone];
+    e.firstDrawDone = [...this.firstDrawDone];
+    e.out = [...this.out];
     e.extraTurns = [...this.extraTurns];
     e.applyingReps = new Set(); // novo (370.2): estado só de uma substituição em andamento
     e.auraRed = new Map(this.auraRed); // novo (Ahri, Confident: checkAuraReduce)
@@ -6021,7 +6267,7 @@ const DISARM: AbilityDef = {
   targets: (c) => [
     {
       prompt: 'Disarm: escolha uma unidade inimiga aqui',
-      filter: (cc, u) => u.controller !== cc.p && cc.g.bfIndex(u) === cc.g.bfIndex(cc.self),
+      filter: (cc, u) => cc.g.isOpp(u.controller, cc.p) && cc.g.bfIndex(u) === cc.g.bfIndex(cc.self),
     },
   ],
   resolve: function* (c) {

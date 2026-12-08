@@ -11,7 +11,7 @@ registerCard({
       label: 'Pôr as 2 do topo do deck no descarte',
       cond: (c, ev) => ev.bf === bfIdx(c) && ev.player === c.p,
       resolve: function* (c) {
-        c.g.burn(c.p, 2);
+        yield* c.g.burn(c.p, 2);
         c.g.say(`${c.g.pname(c.p)} põe as 2 cartas do topo do deck no descarte.`, c.p);
       },
     },

@@ -9,7 +9,7 @@ registerCard({
   spell: {
     label: 'Death Mark',
     resolve: function* (c) {
-      c.g.burn(c.p, 3);
+      yield* c.g.burn(c.p, 3);
       const loc = yield* chooseTokenLoc(c, 'Death Mark: jogar a Shadow Clone onde?');
       if (loc) yield* c.g.playTokenG('TOK-SHADOWCLONE', c.p, loc);
     },

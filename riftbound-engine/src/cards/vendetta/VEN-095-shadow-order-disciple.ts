@@ -12,7 +12,7 @@ registerCard({
       optional: 'Shadow Order Disciple: Burn 1 para +1 Might neste turno?',
       cond: (c, ev) => ev.unit?.id === c.self.id,
       extraCost: function* (c) {
-        c.g.burn(c.p, 1);
+        yield* c.g.burn(c.p, 1);
         return true;
       },
       resolve: function* (c) {

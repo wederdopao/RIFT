@@ -319,7 +319,8 @@ test('Endless Riches: pula a compra, joga do descarte e bane o que iria para o d
   s.e.toZone(inHand, 'trash');
   assert.equal(inHand.zone, 'banish');
   const top = s.put(0, 'OGN-087', 'deckTop');
-  s.e.burn(0, 1);
+  const it = s.e.burn(0, 1);
+  for (let r = it.next(undefined as never); !r.done; r = it.next([])) void r;
   assert.equal(top.zone, 'trash', 'do Main Deck vai para o descarte');
   void er;
 });

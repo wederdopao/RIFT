@@ -14,7 +14,7 @@ registerCard({
       resolve: function* (c) {
         const g = c.g;
         for (const id of [...g.pl[c.p].hand, ...g.pl[c.p].trash]) g.banishObj(g.objs[id]);
-        g.burn(c.p, 7);
+        yield* g.burn(c.p, 7);
       },
     },
   ],

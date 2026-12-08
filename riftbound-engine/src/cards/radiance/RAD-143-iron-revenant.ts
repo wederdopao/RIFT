@@ -7,7 +7,7 @@ import { DOMAINS } from '../../engine/types';
 // responde "só unidades" a uma pergunta sobre "unidade ou gear"; sem errata do texto, fica o impresso (units or gear).
 // A carta sendo jogada do descarte (Meticulous Restorationist) já não está lá ao pagar (FAQ do Radiance; 356.1.a); a
 // unidade morta pelo custo adicional (Atakhan) ainda não está lá: Power antes de custos não padrão (357.1, 357.2).
-const inTrash = (c: { g: any; p: 0 | 1 }) =>
+const inTrash = (c: { g: any; p: number }) =>
   c.g.pl[c.p].trash.map((id: string) => c.g.objs[id]).filter((o: any) => o && o !== c.g.playingObj && !c.g.playingCostTrash.has(o.id) && (c.g.kind(o) === 'unit' || c.g.kind(o) === 'gear'));
 registerCard({
   code: 'RAD-143',

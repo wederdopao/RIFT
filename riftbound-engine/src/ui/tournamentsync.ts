@@ -244,7 +244,7 @@ export function tourRecord(cfg: any, answers: string[][], winner: P | null, poin
     seed: cfg.seed,
     a: tag.a,
     b: tag.b,
-    w: winner,
+    w: winner as 0 | 1,
     pts: [points[0], points[1]],
     turns,
     decks: [deckInfo(cfg.decks[0]), deckInfo(cfg.decks[1])],
