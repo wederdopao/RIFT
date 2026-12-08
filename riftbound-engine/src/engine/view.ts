@@ -98,7 +98,8 @@ export function hiddenFrom(eng: Engine, o: Obj, viewer: Viewer): boolean {
       return viewer === -1 || o.owner !== viewer;
     case 'facedown':
       if (viewer === -1) return true;
-      return o.controller !== viewer && o.owner !== viewer && !eng.playerFlag(viewer, 'seeFacedown');
+      // Scuttle Crab: só as viradas do oponente escolhido (TempEffect.of); no 2v2 o parceiro também não vê (491.8.f)
+      return o.controller !== viewer && o.owner !== viewer && !eng.effects.some((e) => e.player === viewer && e.flag === 'seeFacedown' && (e.of === undefined || e.of === o.controller));
     case 'setAside':
       // fichas de teste (Zilean) e lendas extras declaradas no deck (Neeko) são públicas; a troca do mulligan não
       if (o.token || eng.pl[o.owner].extraLegends?.includes(o.id)) return false;
@@ -225,7 +226,7 @@ export class ViewKeeper {
       return a;
     };
     const deckAlias = new Map<string, string>();
-    for (const p of [0, 1] as P[]) {
+    for (const p of eng.allP) {
       eng.pl[p].mainDeck.forEach((id, i) => hidden.has(id) && deckAlias.set(id, `d${p}.${i}`));
       eng.pl[p].runeDeck.forEach((id, i) => hidden.has(id) && deckAlias.set(id, `r${p}.${i}`));
     }

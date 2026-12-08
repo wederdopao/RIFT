@@ -657,3 +657,19 @@ RiftJudge/playriftbound não acessíveis no contêiner: rulings vieram de resumo
   incompletas e repetidas ficam de fora; variantes/artes alternativas viram a carta base pelo nome.
   `tests/metadecks.test.ts` confere que toda lista vira deck válido; `scripts/metashot.mjs` testa pela interface.
   O RiftDecks proíbe raspagem (robots.txt) e o TopDeck exige chave fora do navegador: por isso o RiftMeta.
+
+## Multijogador (08/12/2026)
+
+- Modos (Core Rules 09/10/2026, 487-491): `duel`, `ffa3` (Skirmish), `ffa4` (War), `2v2` (Magma Chamber). `GameConfig.mode`
+  e um deck por jogador; `P` vai de 0 a 3. No 2v2, times 0+2 × 1+3 (sentados alternados).
+- Motor: `players()`, `opponents()`, `teammates()`, `isOpp/isEnemy/isFriendly`, `chooseOpponent`, `nextPlayer`,
+  `mpInvalidDest` (449.2/451.2), `combatPair` (316.7.d), `removePlayer` + `Game.concede` (651-652, gravado no replay),
+  pontos do time e pontuação por time (491.8.b/d), Burn Out com escolha do oponente (432.2.c). Guia das cartas:
+  `docs/BRIEF-MULTIJOGADOR.md`; testes: `tests/multijogador.test.ts`; fuzz: `npx tsx tests/fuzz.ts --all --mode ffa4`.
+- Interface: escolha da mesa na tela inicial, assentos com IA, faixa de jogadores no painel (clique fixa quem aparece em
+  cima), unidades nos campos agrupadas por dono. Print: `MESA=2v2 node scripts/mpshot.mjs <pasta> 40`.
+- Leituras: efeito de carta com "friendly" pode mover/matar/devolver unidade do parceiro (491.8.c fala do movimento
+  padrão); parceiros não põem o mesmo campo em jogo (491.8.i aplicado no sorteio); unidade do parceiro não disputa o
+  campo do time.
+- Falta: convite ao parceiro para jogar no turno dele (491.8.a — hoje o parceiro só responde na pilha/showdown);
+  online multijogador; histórico/ranking de partidas multijogador; botão de conceder na mesa.

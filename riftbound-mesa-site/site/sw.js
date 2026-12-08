@@ -5,8 +5,8 @@
 //  - js/ (nome com hash, nunca muda), fonts/: do cache, para sempre;
 //  - art/, art-hd/ e mats/: do cache na hora, conferidas na rede em segundo plano (uma carta com arte nova se corrige sozinha);
 //  - voice/ e music/ ficam de fora: o <audio> pede pedaços (Range) e o cache do navegador já cuida delas.
-const VERSAO = '303661b9b8f6'; // muda a cada build: é o que faz o navegador trocar de service worker
-const JS = ["app-3NPPI2HE.js","c-Y6MRID7F.js","c-RV7IP7WM.js","c-KGNFAV5Y.js"];
+const VERSAO = 'e416edc95f79'; // muda a cada build: é o que faz o navegador trocar de service worker
+const JS = ["app-H4DQ7HY3.js","c-Y6MRID7F.js","c-RV7IP7WM.js","c-KGNFAV5Y.js"];
 const PAGE = 'rb-page';
 const STATIC = 'rb-static';
 const MEDIA = 'rb-media';
